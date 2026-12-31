@@ -6,7 +6,7 @@ const P = [
   ["A IA precisa de internet?", "Para quase tudo, não. Tempo, treino, sono, alarmes e tradução de sete línguas saem do próprio relógio. Só buscas na web usam a rede do celular."],
   ["O relógio fica me ouvindo?", "Não. O microfone abre quando você aperta a coroa, e o aro inteiro acende enquanto ele escuta. Se o aro está apagado, ninguém ouve."],
   ["Posso nadar com ele?", "Pode. Todos resistem a 50 metros de água, doce ou salgada. A pulseira de couro é a única que precisa ficar fora."],
-  ["E se a bateria envelhecer?", "Trocamos a bateria na loja em trinta minutos. O Kairo abre por cima, como você viu, então nada precisa ser descolado."],
+  ["E se a bateria envelhecer?", "Trocamos a bateria na loja em trinta minutos. O relógio abre por cima e fecha com uma junta nova, sem cola."],
   ["Quanto tempo de garantia?", "Dois anos para o relógio e um para a pulseira. A troca por tamanho é livre nos primeiros trinta dias."],
 ];
 

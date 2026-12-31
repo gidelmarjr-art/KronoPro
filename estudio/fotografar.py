@@ -1,5 +1,5 @@
 """Fotografa a coleção. Uso, na pasta estudio: python fotografar.py grupo[:nome,nome] ... [esc=.4]
-Grupos: hero, produto, dia, recurso, detalhe, faixa, aberto. `esc` reduz tamanho e amostras para provas, que saem em estudio/provas."""
+Grupos: hero, produto, dia, recurso, detalhe, faixa, aberto, janela, raiox, mesa, frente, oficina, uso. `esc` reduz tamanho e amostras para provas, que saem em estudio/provas."""
 import json, math, os, sys
 import bpy, bmesh
 import numpy as np
@@ -208,6 +208,144 @@ def aberto(qual):
     for k in ("pulseiraA", "pulseiraB"): [setattr(o, "hide_render", True) for o in (P[k], *P[k].children_recursive)]
     r.rotation_euler = Euler((R(75), 0, R(-52)), "XYZ"); camera((0, -46, 5), (0, 0, -.2), 98)
     solido("fim", bloco(400, 400, 1, 1, .1), _novo("fim", Base_Color=(0, 0, 0, 1), Emission_Color=hexa("#12151a"), Emission_Strength=1.0)[0], 1, (0, 60, 0), (R(90), 0, 0)); salva("aberto.jpg")
+
+
+# ---------- por dentro: janela, raio X, mesa e o relógio de frente ----------
+ABERTO = dict(cristal=56, aro=48, luz=42, tela=33, vedacao=23, parafusos=18, chip=15, placa=8, bateria=-5, motor=-5, som=-5, chassi=-17, caixa=-28, coroa=-28, botao=-28, bobina=-42, sensores=-52, fundo=-61)
+def some(P, *n): [setattr(o, "hide_render", True) for k in n for o in (P[k], *P[k].children_recursive)]
+def fim(cor="#12151a"): return solido("fim", bloco(400, 400, 1, 1, .1), _novo("fim", Base_Color=(0, 0, 0, 1), Emission_Color=hexa(cor), Emission_Strength=1.0)[0], 1, (0, 60, 0), (R(90), 0, 0))
+def luz_aberto():
+    mundo(.34, "#c9d3dc"); area((-9, -11, 9), (0, 0, 0), 9, 1500, "#eef4ff", 5); area((10, 3, 9), (0, 0, 0), 3, 420, "#fff1e0", 12); area((0, 12, 3), (0, 0, 0), 14, 420, "#ffffff", 3); area((-12, 2, -2), (0, 0, 0), 3, 300, "#dfe9ff", 10)
+
+
+def filme(pasta, nome, n, fps=24):
+    """Junta os quadros de uma pasta num mp4 que vai e volta, sem som."""
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = bpy.context.scene; q = sorted(f for f in os.listdir(pasta) if f.endswith(".png")); q = q + q[-2:0:-1]; im = bpy.data.images.load(os.path.join(pasta, q[0])); w, h = im.size
+    sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage, sc.render.fps = w, h, 100, fps; sc.view_settings.view_transform = "Standard"; sc.view_settings.look = "None"; sc.frame_start, sc.frame_end = 1, len(q)
+    ed = sc.sequence_editor_create(); st = ed.strips.new_image("q", os.path.join(pasta, q[0]), 1, 1); [st.elements.append(f) for f in q[1:]]; st.frame_final_duration = len(q)
+    r = sc.render; r.image_settings.media_type = "VIDEO"; r.image_settings.file_format = "FFMPEG"; r.ffmpeg.format = "MPEG4"; r.ffmpeg.codec = "H264"; r.ffmpeg.constant_rate_factor = "MEDIUM"; r.ffmpeg.ffmpeg_preset = "BEST"; r.ffmpeg.gopsize = 24; r.ffmpeg.audio_codec = "NONE"
+    arq = os.path.join(FOTOS if ESC == 1 else os.path.join(AQUI, "provas"), nome); r.use_file_extension = False; r.filepath = os.path.abspath(arq); bpy.ops.render.render(animation=True); print("ok", nome, os.path.getsize(arq) // 1024, "KB", flush=True)
+
+
+def janela(qual):
+    """O quadro no canto da abertura: o Kairo se abre e se fecha, em silêncio. Uma versão deitada e uma em pé."""
+    import shutil, tempfile
+    n = 60 if ESC == 1 else 5
+    for nome, w, h, rot, fecha, mm, sobe in (("janela", 800, 500, (75, 0, -52), .15, 98, 0), ("janela-p", 480, 600, (38, 0, -34), .15, 84, 0)):
+        if qual and nome not in qual: continue
+        pasta = os.path.join(tempfile.gettempdir(), "krono-" + nome); shutil.rmtree(pasta, True); os.makedirs(pasta)
+        quadro(w, h, 72); luz_aberto(); r, P = monta("kairo", "titanio", "silicone", True, tela=tela("mostrador"), luz="luz", brilho=1.2); some(P, "pulseiraA", "pulseiraB"); fim(); cam = camera((0, -46, 5), (0, 0, -.2), mm)
+        for i in range(n):
+            t = .5 - .5 * math.cos(math.pi * i / (n - 1)); k = fecha * (1 - t) + t
+            for g, z in ABERTO.items(): P[g].location.z = z * (k - fecha) / (1 - fecha)
+            P["coroa"].location.x = 9 * t; r.rotation_euler = Euler((R(rot[0]), 0, R(rot[2] + 10 * (1 - t))), "XYZ"); cam.data.lens = mm * (1.32 - .32 * t)
+            sc = bpy.context.scene; sc.render.image_settings.file_format = "PNG"; sc.render.filepath = os.path.join(pasta, f"{i:03d}.png"); bpy.ops.render.render(write_still=True)
+        filme(pasta, nome + ".mp4", n)
+        from PIL import Image
+        Image.open(os.path.join(pasta, f"{n - 1:03d}.png")).convert("RGB").save(os.path.join(FOTOS if ESC == 1 else os.path.join(AQUI, "provas"), nome + ".jpg"), quality=86)
+
+
+def raiox(qual):
+    """A mesma foto duas vezes: o Kairo fechado, no claro, e sem cristal nem tela, no escuro. A lente do site mostra a segunda por cima da primeira."""
+    for nome, w, h, px, py, mm in (("raiox", 2200, 1300, .675, .5, 118), ("raiox-p", 1000, 1640, .5, .40, 128)):
+        for lado in ("fora", "dentro"):
+            if qual and f"{nome}-{lado}" not in qual: continue
+            quadro(w, h, 260); bpy.context.scene.cycles.adaptive_threshold = .012; r, P = monta("kairo", "titanio", "silicone", True, tela=tela("mostrador"), luz="luz", brilho=1.1); r.rotation_euler = Euler((R(74), 0, R(-24)), "XYZ"); pousa(r); camera((0, -40, 8), (0, 0, 3.1), mm); enquadra(r, px, py)
+            if lado == "fora": estudio(PAREDE["titanio"]); luz_produto()
+            else:
+                some(P, "cristal", "luz", "tela", "vedacao"); estudio("#0d1219"); mundo(.42, "#aebfd4"); area((-9, -13, 14), (0, 0, 3), 7, 2100, "#eaf2ff", 5); area((12, -7, 5), (0, 0, 3), 3, 900, "#ffd9b0", 10); area((0, 11, 12), (0, 0, 3), 12, 900, "#9cc0ff", 3)
+            salva(f"{nome}-{lado}.jpg", 86)
+
+
+def mesa(qual):
+    """Todas as peças deitadas, vistas de cima. Grava também onde fica o nome de cada uma."""
+    vira = ("bobina", "sensores", "fundo")
+    # x, y em milímetros; as duas pulseiras abraçam o conjunto
+    larga = dict(cristal=(-71, 53), aro=(-24, 53), luz=(24, 53), tela=(71, 53), placa=(-72, 0), chip=(-38, 0), caixa=(0, 0), bateria=(42, 0), motor=(72, 0), bobina=(-72, -53), sensores=(-27, -53), fundo=(18, -53), som=(52, -53), coroa=(76, -53), pulseiraA=(-116, 0), pulseiraB=(116, 0))
+    alta = dict(cristal=(-45, 118), aro=(0, 118), luz=(45, 118), tela=(-46, 65), placa=(-3, 65), caixa=(43, 65), chip=(-52, 10), bateria=(-23, 10), motor=(6, 10), som=(28, 10), coroa=(52, 10), bobina=(-43, -42), sensores=(1, -42), fundo=(45, -42), pulseiraA=(-20, -104), pulseiraB=(20, -104))
+    from PIL import Image
+    nomes = {}
+    for nome, w, h, mm_larg, desce, sitio in (("mesa", 2400, 1860, 286, 24, larga), ("mesa-p", 1100, 2900, 140, 36, alta)):   # `desce` abre espaço em cima para o título
+        if qual and nome not in qual: continue
+        quadro(w, h, 120); r, P = monta("kairo", "titanio", "silicone", True, tela=tela("mostrador"), luz="luz", brilho=1.0); mundo(.5, "#e8eef2"); saf = vidro("safira solta", "#eaf6fb", 1.77); [setattr(o.material_slots[0], "material", saf) for o in P["cristal"].children_recursive]; chao = solido("mesa", bloco(200, 200, 1, 1, .1), tinta("#e3e9ec", .75, .2, (22, .06, .004)), 1, (0, 0, -1))
+        area((-17, 14, 24), (0, 0, 0), 5, 9500, "#ffffff", 5); area((22, -16, 20), (0, 0, 0), 16, 1500, "#dfeaff", 16); area((-9, 9, 90), (0, 0, 0), 7, 3200, "#ffffff", 13).rotation_euler = (0, 0, R(14))   # a última é a janela que se vê refletida no cristal
+        cam = camera((0, -.01, 160), (0, 0, 0), 36 / (mm_larg / 10) * 160 if w > h else 36 / (mm_larg / 10 * h / w) * 160); bpy.context.view_layer.update()
+        def cerca(k): V = [o.matrix_world @ v.co for e in k for o in P[e].children_recursive if o.type == "MESH" for v in o.data.vertices]; a = np.array([tuple(v) for v in V]); return a.min(0), a.max(0)
+        junto = dict(caixa=("caixa", "botao", "chassi", "vedacao"))
+        for k, (x, y) in sitio.items():
+            g = junto.get(k, (k,))
+            for e in g:
+                if k in vira: P[e].rotation_euler = (0, math.pi, 0)
+                if k.startswith("pulseira"): P[e].rotation_euler = (0, R(90), R(45 if k.endswith("A") else 135))
+                if k == "coroa": P[e].rotation_euler = (0, 0, R(-24 - 90))
+            bpy.context.view_layer.update(); a, b = cerca(g); d = Vector((x / 10 - (a[0] + b[0]) / 2, (y - desce) / 10 - (a[1] + b[1]) / 2, .012 - a[2])) * 10
+            for e in g: P[e].location = P[e].location + d
+        for i, o in enumerate(o for o in P["parafusos"].children_recursive): o.hide_render = True
+        bpy.context.view_layer.update(); sc = bpy.context.scene; L = {}
+        for k in sitio:
+            a, b = cerca(junto.get(k, (k,))); p = world_to_camera_view(sc, cam, Vector(((a[0] + b[0]) / 2, a[1], 0))); q = world_to_camera_view(sc, cam, Vector((a[0], b[1], 0))); L[k] = [round(p.x, 4), round(1 - p.y, 4), round((p.x - q.x) * 2, 4), round(q.y - p.y, 4)]
+        nomes[nome] = L; salva(f"{nome}.jpg", 86)
+    arq = os.path.join(AQUI, "..", "frontend", "src", "lib", "relogio", "mesa.json"); antes = json.load(open(arq)) if os.path.exists(arq) else {}; json.dump({**antes, **nomes}, open(arq, "w"))
+
+
+def frente(qual):
+    """O Kairo visto de frente, com a tela apagada: no site, a tela e o aro são desenhados ao vivo por cima."""
+    quadro(1500, 1500, 140, transp=True); mundo(.55, "#dfe8f2"); r, _ = monta("kairo", "titanio", "silicone", tela=None, luz="luz", brilho=0.0); r.rotation_euler = Euler((R(90), 0, 0), "XYZ"); cam = camera((0, -90, 0), (0, 0, 0), 36 / 7.0 * 90)
+    area((-13, -16, 15), (0, 0, 0), 9, 2300, "#f4f8ff", 6); area((16, -8, -4), (0, 0, 0), 4, 1100, "#ffe2c4", 16); area((0, -6, -18), (0, 0, 0), 14, 500, "#bcd2ff", 5)
+    bpy.context.view_layer.update(); sc = bpy.context.scene; q = [world_to_camera_view(sc, cam, r.matrix_world @ Vector((x * 19.2, y * 19.2, 3.15))) for x, y in ((-1, 1), (1, 1), (1, -1), (-1, -1))]
+    json.dump([[round(p.x, 5), round(1 - p.y, 5)] for p in q], open(os.path.join(AQUI, "..", "frontend", "src", "lib", "relogio", "frente.json"), "w")); salva("frente.webp", 88)
+
+
+def oficina(qual):
+    """O Kairo aberto na bancada: a bateria encostada na caixa, os parafusos e o aro ao lado."""
+    quadro(1440, 1500, 140); mundo(.42, "#c7d6e4"); solido("tapete", bloco(200, 200, 1, 1, .1), tinta("#35607a", .8, .2, (30, .12, .006)), 1, (0, 0, -1))
+    r, P = monta("kairo", "titanio", "silicone", True, tela=None, luz="luz", brilho=.2); some(P, "tela", "placa", "chip", "luz", "vedacao", "pulseiraA", "pulseiraB"); r.location.z = .53
+    P["bateria"].location = (-31, -9, 9.5); P["bateria"].rotation_euler = (0, R(-28), R(16)); P["aro"].location = (35, 27, -8.05); P["cristal"].location = (35, 27, -7.2); bpy.context.view_layer.update()
+    me = P["parafusos"].children_recursive[0]; from mathutils import kdtree   # os quatro parafusos são uma malha só: separa por posição e deita cada um
+    V = np.array([v.co for v in me.data.vertices]); ang = np.array([R(a) for a in relogio.miolo.PARAFUSOS]); cen = np.stack([16 * np.cos(ang), 16 * np.sin(ang)], 1); dono = np.argmin(((V[:, None, :2] - cen[None]) ** 2).sum(-1), 1)
+    for i, (x, y, g) in enumerate(((20, -30, 20), (27, -25.5, 75), (30, -33, -40), (37, -27.5, 130))):
+        m = dono == i; q = V[m] - np.array([*cen[i], 1.15]); q = np.asarray([(Euler((0, 0, R(g))).to_matrix() @ Euler((R(90), 0, 0)).to_matrix()) @ Vector(v) for v in q]); V[m] = q + np.array([x, y, -5.3 + .96])
+    for v, c in zip(me.data.vertices, V): v.co = c
+    me.data.update()
+    area((-11, 9, 15), (0, 0, 0), 4, 4400, "#ffffff", 4); area((12, -4, 9), (0, 0, 0), 6, 700, "#ffd9b5", 6); area((0, 14, 9), (0, 0, 0), 12, 500, "#bfe0ff", 3); camera((1.5, -22, 27), (.35, .2, .4), 118, 7, (-.6, -.6, .9)); salva("oficina.jpg", 86)
+
+
+# ---------- o que ele aguenta ----------
+def _gobo(altura, escala, dir_, fator, tam=60, forma="F1"):
+    """Chapa entre o sol e a cena que deixa a luz passar só pelo desenho dela."""
+    m = bpy.data.materials.new("gobo"); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"]); co, ru, vo, rp, tr, df, mx = (nt.nodes.new("ShaderNode" + x) for x in ("TexCoord", "TexNoise", "TexVoronoi", "ValToRGB", "BsdfTransparent", "BsdfDiffuse", "MixShader"))
+    vo.feature = "SMOOTH_F1" if forma == "F1" else "DISTANCE_TO_EDGE"; vo.inputs["Scale"].default_value = escala; ru.inputs["Scale"].default_value = escala * .6; so = nt.nodes.new("ShaderNodeVectorMath"); so.operation = "MULTIPLY_ADD"; so.inputs[1].default_value = (.9 / escala,) * 3
+    nt.links.new(co.outputs["Object"], ru.inputs["Vector"]); nt.links.new(ru.outputs[1], so.inputs[0]); nt.links.new(co.outputs["Object"], so.inputs[2]); nt.links.new(so.outputs[0], vo.inputs["Vector"]); nt.links.new(vo.outputs[0], rp.inputs[0])
+    rp.color_ramp.elements[0].position, rp.color_ramp.elements[1].position = fator; rp.color_ramp.elements[0].color = (1, 1, 1, 1); rp.color_ramp.elements[1].color = (.18, .18, .18, 1); df.inputs[0].default_value = (0, 0, 0, 1)
+    nt.links.new(rp.outputs[0], tr.inputs[0]); nt.links.new(tr.outputs[0], nt.nodes["Material Output"].inputs["Surface"]); d = Vector(dir_).normalized()
+    o = solido("gobo", ([(-tam, -tam, 0), (tam, -tam, 0), (tam, tam, 0), (-tam, tam, 0)], [(0, 1, 2, 3)]), m, 1, -d * (altura / -d.z)); o.visible_camera = o.visible_glossy = o.visible_diffuse = False; return o
+
+
+def uso(qual):
+    def agua():    # no fundo da piscina
+        quadro(1800, 1200, 130); mundo(.75, "#5fc4d6"); az = tinta("#4fb3c4", .35, .4, (4, .05, .02)); solido("rejunte", bloco(200, 200, 1, 1, .1), tinta("#9fdbe2", .8), 1, (0, 0, -1.12))
+        for i in range(-9, 10):
+            for j in range(-6, 12): caixa(5.0, 5.0, .5, az, (i * 5.25, j * 5.25, -.5), (0, 0, 0), .14)
+        d = (.35, .3, -.85); sol(d, 11, "#f3ffe9", .35); _gobo(16, .42, d, (0.0, .062), forma="borda"); area((-12, -14, 16), (0, 0, 2), 9, 900, "#c9f6ff", 9)
+        r, _ = monta("mare", "aco", "silicone", tela=tela("ponteiros"), luz="luz", brilho=1.5); r.rotation_euler = Euler((R(44), 0, R(-22)), "XYZ"); pousa(r); camera((0, -34, 26), (0, 0, 2.6), 88, 5); enquadra(r, .56, .5, 1.12)
+        rng = np.random.default_rng(8); b = vidro("bolha", "#ffffff", .78); dg = bpy.context.evaluated_depsgraph_get(); sc = bpy.context.scene
+        for _ in range(170):                                          # bolhas presas no relógio e soltas em volta
+            x, y = rng.uniform(-3.4, 3.4), rng.uniform(-3, 3.6); ok, p, n, *_r = sc.ray_cast(dg, Vector((x, y, 12)), Vector((0, 0, -1)));
+            if not ok: continue
+            q = rng.uniform(.025, .085) * (1.5 if rng.random() < .1 else 1); solido("bolha", torno(super_(q, q, 2, 20), [(q * (math.sin(t) - 1), -q * math.cos(t)) for t in np.linspace(.02, math.pi - .02, 14)], False, (True, True)), b, 1, p + n * q * .8)
+        for _ in range(26): q = rng.uniform(.04, .16); solido("bolha", torno(super_(q, q, 2, 24), [(q * (math.sin(t) - 1), -q * math.cos(t)) for t in np.linspace(.02, math.pi - .02, 16)], False, (True, True)), b, 1, (rng.uniform(2.4, 6.5), rng.uniform(-1, 5), rng.uniform(2, 11)))
+    def sol_():    # areia ao meio-dia
+        quadro(1200, 1500, 120); mundo(.8, "#cfe6f5"); n = 260; x = np.linspace(-20, 20, n); X, Y = np.meshgrid(x, x); Z = .28 * np.sin(X * .9 + .7 * np.sin(Y * .35)) + .22 * np.sin(X * .43 + Y * .5) + .05 * np.sin(X * 3.1 + Y * .6); Z -= .5 * np.exp(-(X ** 2 + Y ** 2) / 14)
+        m, nt, b = _novo("areia", Base_Color=hexa("#dcb884"), Roughness=.95, Specular_IOR_Level=.15); _grao(nt, b, 70, .9, .05); solido("areia", (np.stack([X, Y, Z], -1).reshape(-1, 3), [(j * n + i, j * n + i + 1, (j + 1) * n + i + 1, (j + 1) * n + i) for j in range(n - 1) for i in range(n - 1)]), m)
+        d = (.5, .5, -.62); sol(d, 9.5, "#fff4de", .5).visible_glossy = False; v = Vector(d).normalized(); f = tinta("#0d120c")
+        for i in range(13): o = caixa(.62, 15 - abs(i - 6) * .7, .06, f, -v * 13 + Vector((-6.4 + i * .42, 2.0 + i * .5, 0)), (0, 0, R(-58 + i * 9.5)), .02); o.visible_camera = o.visible_glossy = False
+        area((-10, -14, 14), (0, 0, 2), 9, 800, "#ffffff", 9); r, _ = monta("norte", "champanhe", "silicone", tela=tela("aviso"), luz="luz-arco", brilho=2.1); r.rotation_euler = Euler((R(52), 0, R(-16)), "XYZ"); pousa(r, -.75); camera((0, -30, 27), (0, 0, 2.6), 100, 5); enquadra(r, .52, .52, 1.42)
+    def chip():    # o KP1 na placa, de muito perto
+        quadro(1800, 1200, 150); mundo(.6, "#8fb0e0"); r, P = monta("kairo", "titanio", None, True, tela=None, luz="luz", brilho=0); some(P, *[k for k in P if k not in ("placa", "chip")]); r.rotation_euler = Euler((R(18), 0, R(-34)), "XYZ"); bpy.context.view_layer.update(); c = r.matrix_world @ Vector((-1.4, 2.0, 2.1))
+        area((-7, 3, 5), c, 3, 950, "#c4d9ff", 5); area((6, 4, 2.4), c, 1.2, 760, "#ff9a5c", 5); area((0, -5, 7), c, 5, 330, "#ffffff", 2); solido("fundo", bloco(200, 200, 1, 1, .1), tinta("#0a0f18", .6, .2), 1, (0, 0, -4)); camera((.6, -9.2, 5.2), c, 105, 9, c)
+    for n, f in dict(agua=agua, sol=sol_, chip=chip).items():
+        if qual and n not in qual: continue
+        f(); salva(f"uso-{n}.jpg", 86)
 
 
 if __name__ == "__main__":

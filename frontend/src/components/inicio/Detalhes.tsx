@@ -6,7 +6,7 @@ import { preso } from "@/components/base/Rolagem";
 import { Foto } from "@/components/base/Foto";
 
 const D = [
-  { f: "coroa", t: "Coroa", d: "Dezoito dentes por volta, com um clique que se sente no dedo. Aperte e fale.", alt: "Coroa do Kairo em titânio com anel laranja" },
+  { f: "coroa", t: "Coroa", d: "Trinta e seis dentes por volta, com um clique que se sente no dedo. Aperte e fale.", alt: "Coroa do Kairo em titânio com anel laranja" },
   { f: "aro", t: "Aro de luz", d: "O difusor fica inclinado para dentro. A luz aparece de lado e não ofusca de frente.", alt: "Aro de luz do Maré champanhe visto de perto" },
   { f: "ponte", t: "Ponte", d: "A pulseira nasce da base da caixa, sem alça nem parafuso à vista.", alt: "Encaixe da pulseira de couro no Vésper azul" },
   { f: "elos", t: "Elos", d: "Cada elo sai sem ferramenta. Você acerta o tamanho em casa, em dois minutos.", alt: "Pulseira de elos de aço do Norte vista de lado" },

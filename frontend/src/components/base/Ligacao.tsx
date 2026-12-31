@@ -10,6 +10,7 @@ export const TAMANHO_PALCO = "(max-width:900px) 100vw, 62vw";
 const vistas = new Set<string>();
 /** Traz a foto do palco antes do clique: a troca de página espera por ela para não abrir com um buraco. */
 function adianta(href: string) {
+  if (href.startsWith("/por-dentro") && !vistas.has("por-dentro")) { vistas.add("por-dentro"); const { props } = getImageProps({ src: "/fotos/aberto.jpg", alt: "", fill: true, sizes: "100vw" }), i = new Image(); i.sizes = props.sizes ?? ""; i.srcset = props.srcSet ?? ""; i.src = props.src; return; }
   const m = modeloDe(href.match(/^\/modelo\/([a-z]+)/)?.[1] ?? "");
   if (!m || vistas.has(m.slug)) return; vistas.add(m.slug);
   const { props } = getImageProps({ src: foto(m.slug, CAPA[m.slug], "frente"), alt: "", fill: true, sizes: TAMANHO_PALCO });

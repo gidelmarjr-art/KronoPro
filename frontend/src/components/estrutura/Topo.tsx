@@ -9,21 +9,21 @@ import { MODELOS } from "@/lib/catalogo/catalogo";
 
 export function Topo() {
   const { painel, abrir, itens, provar, pronto } = useLoja();
-  const rota = usePathname(), home = rota === "/", aberto = painel === "menu";
-  // sobre a abertura e o desmonte a barra é transparente e clara; depois deles, ganha o fundo da página
-  const [passou, setPassou] = useState(!home), [nome, setNome] = useState(!home), [some, setSome] = useState(false);
+  const rota = usePathname(), home = rota === "/", claro = home || rota === "/por-dentro", aberto = painel === "menu";
+  // sobre a abertura e o desmonte (data-topo="claro") a barra é transparente e clara; depois deles, ganha o fundo da página
+  const [passou, setPassou] = useState(!claro), [nome, setNome] = useState(!home), [some, setSome] = useState(false);
   const n = pronto ? itens.reduce((s, i) => s + i.quantidade, 0) : 0;
 
   useEffect(() => {
     let y0 = scrollY;
     const f = () => {
-      const a = home ? document.querySelector<HTMLElement>(".abre") : null, y = scrollY;
-      setPassou(!a || a.getBoundingClientRect().bottom < 70); setNome(!a || y > innerHeight * .75);
+      const a = claro ? document.querySelector<HTMLElement>("[data-topo=claro]") : null, y = scrollY;
+      setPassou(!a || a.getBoundingClientRect().bottom < 70); setNome(!home || y > innerHeight * .75);
       if (Math.abs(y - y0) > 6) { setSome(y > y0 && y > innerHeight && (!a || a.getBoundingClientRect().bottom < innerHeight - 40)); y0 = y; }
     };
     f(); addEventListener("scroll", f, { passive: true }); addEventListener("resize", f);
     return () => { removeEventListener("scroll", f); removeEventListener("resize", f); };
-  }, [home]);
+  }, [home, claro]);
   // fecha no instante da troca de página, junto com a dissolução
   useLayoutEffect(() => { abrir(null); }, [rota, abrir]);
   useEffect(() => {
@@ -39,7 +39,7 @@ export function Topo() {
       <header className={`topo ${nome ? "nome" : ""} ${passou ? "passou" : ""} ${some && !aberto ? "some" : ""} ${aberto ? "aberto" : ""}`}>
         <div className="topo-esq">
           <button className="botao-menu" aria-expanded={aberto} aria-controls="navegacao" onClick={() => abrir(aberto ? null : "menu")}><Mais /><span>{aberto ? "Fechar" : "Menu"}</span></button>
-          <Ligacao href="/colecao" className="so-largo">Coleção</Ligacao><Ligacao href="/#por-dentro" className="so-largo">Por dentro</Ligacao>
+          <Ligacao href="/colecao" className="so-largo">Coleção</Ligacao><Ligacao href="/por-dentro" className="so-largo">Por dentro</Ligacao>
         </div>
         <Ligacao href="/" className="topo-marca" aria-label="KronoPro, início" tabIndex={nome || aberto ? 0 : -1}><Marca id="t" rotulo={null} /></Ligacao>
         <div className="topo-dir">
@@ -52,7 +52,7 @@ export function Topo() {
           <ul className="menu-links">
             <li><Ligacao href="/colecao">Coleção</Ligacao></li>
             <li><Ligacao href="/#montar">Montar o meu</Ligacao></li>
-            <li><Ligacao href="/#por-dentro">Por dentro</Ligacao></li>
+            <li><Ligacao href="/por-dentro">Por dentro</Ligacao></li>
             <li><button onClick={() => provar(null)}>Provar no pulso</button></li>
           </ul>
           <ul className="menu-modelos">{MODELOS.map((m) => <li key={m.slug}><Ligacao href={`/modelo/${m.slug}`}><Silhueta d={m.silhueta} />{m.nome}</Ligacao></li>)}</ul>

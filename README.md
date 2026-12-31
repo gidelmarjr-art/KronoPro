@@ -21,8 +21,10 @@ Outros comandos: `npm run tipos`, `npm run build`, `npm run start`, `npm run tes
 | Cores, fonte e medidas do layout | `frontend/src/app/globals.css` (tokens no início) e `layout.tsx` |
 | Textos e modelos da coleção | `frontend/src/lib/catalogo/catalogo.ts` |
 | Preços, serviços e especialistas | tabelas do banco (valores iniciais em `backend/banco/migracoes/002_seed.sql`) |
-| Textos do desmonte e das quinze peças | `frontend/src/lib/relogio/etapas.ts` |
-| Posição das peças, câmera e tela em cada ato | `ATOS` em `frontend/src/lib/relogio/desmonte.ts` |
+| Página inicial, seção por seção | `frontend/src/components/inicio/` |
+| Página do relógio por dentro (`/por-dentro`) | `frontend/src/components/dentro/` |
+| Textos e dados de cada uma das quinze peças | `frontend/src/lib/relogio/etapas.ts` |
+| Posição das peças, câmera e tela em cada etapa do desmonte | `ATOS` em `frontend/src/lib/relogio/desmonte.ts` |
 | Mostradores desenhados ao vivo | `frontend/src/lib/relogio/telas.ts` |
 | Configurador 3D | `frontend/src/lib/visor3d/` |
 | Forma dos relógios, materiais e fotos | `estudio/` (Python com Blender) |
@@ -38,7 +40,8 @@ python -m venv .venv
 .venv/Scripts/pip install bpy numpy pillow
 .venv/Scripts/python mapas.py                  # superfícies do miolo; aceita nomes: placa pecas bateria chassi bobina fundo ladrilhos aro
 .venv/Scripts/python exportar.py              # arquivos 3D do site; "aberto" refaz só o relógio desmontado
-.venv/Scripts/python fotografar.py hero dia   # fotos; grupos: hero, dia, produto, recurso, detalhe, faixa, aberto
+.venv/Scripts/python fotografar.py hero dia   # fotos; grupos: hero, dia, produto, recurso, detalhe, faixa, aberto,
+                                              # janela (filme do quadro da abertura), raiox, mesa, frente, oficina, uso
 .venv/Scripts/python fotografar.py dia esc=.4 # prova rápida, sai em estudio/provas
 ```
 
