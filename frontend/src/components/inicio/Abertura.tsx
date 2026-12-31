@@ -23,7 +23,7 @@ export function Abertura({ aPartir }: { aPartir: number | null }) {
     <div className="hero" ref={r} data-topo="claro">
       <div className="hero-fundo" />
       <div className="hero-letras" aria-hidden><Marca id="ha" texto="KRON" rotulo={null} className="hero-kron" /><Marca id="hb" texto="PRO" de={5} rotulo={null} className="hero-pro" /><Marca id="hc" texto="OPRO" de={4} rotulo={null} className="hero-opro" /></div>
-      <div className="hero-relogio"><span className="hero-foto" /><TelaViva cantos={CANTOS} /></div>
+      <div className="hero-relogio"><span className="hero-foto" /><TelaViva cantos={CANTOS} desperta /></div>
       <div className="hero-texto">
         <h1>O relógio que responde antes do celular</h1>
         <p>KronoPro é um relógio inteligente com IA própria e um aro de luz que avisa sem fazer barulho.{aPartir !== null && ` A partir de ${reais(aPartir)}.`}</p>

@@ -10,8 +10,8 @@ export function Janela() {
     const v = r.current!, economia = (navigator as { connection?: { saveData?: boolean } }).connection?.saveData; if (semMovimento() || economia) return;
     const emPe = matchMedia("(max-aspect-ratio: 1/1)"), arquivo = () => { v.src = emPe.matches ? "/fotos/janela-p.mp4" : "/fotos/janela.mp4"; v.play().catch(() => {}); };
     const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) v.play().catch(() => {}); else v.pause(); });
-    // o filme espera a primeira tela assentar: a foto dele já está no lugar
-    const t = setTimeout(() => { arquivo(); io.observe(v); }, 1200); emPe.addEventListener("change", arquivo);
+    // o filme espera a entrada da abertura terminar: a foto dele já está no lugar
+    const t = setTimeout(() => { arquivo(); io.observe(v); }, document.documentElement.dataset.entrada ? 2800 : 1200); emPe.addEventListener("change", arquivo);
     return () => { clearTimeout(t); io.disconnect(); emPe.removeEventListener("change", arquivo); };
   }, []);
   return (

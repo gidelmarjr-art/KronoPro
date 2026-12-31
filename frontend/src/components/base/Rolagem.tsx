@@ -45,6 +45,7 @@ export function Rolagem() {
   useLayoutEffect(() => {
     // roda junto com a troca de página, antes de ela ser pintada; em voltar/avançar vale a posição que o navegador devolveu
     if (primeira === null) primeira = rota; else if (primeira !== rota) navegou = true;
+    if (navegou) delete document.documentElement.dataset.entrada; // a entrada da abertura é só de quem chega; voltar por dentro do site não a repete
     if (!navegou || location.hash) return;
     const inicio = rota === "/"; // o início guarda a própria posição (ver ANTES_DE_PINTAR); nas outras páginas quem lembra é o navegador
     ScrollTrigger.clearScrollMemory(inicio ? "manual" : "auto");
