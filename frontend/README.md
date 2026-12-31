@@ -1,0 +1,61 @@
+# O site
+
+As páginas do KronoPro, o painel da equipe e tudo o que aparece na tela. Volte ao [arquivo principal](../README.md) para ver as fotos.
+
+## Rotas
+
+| Rota | O que é |
+| --- | --- |
+| `/` | Página inicial: abertura, um dia com o relógio, configurador, coleção, lente de raio X, tamanho, luzes, detalhes e perguntas |
+| `/por-dentro` | O Kairo se desmonta com a rolagem, peça por peça; depois vêm a mesa, a oficina e a escolha do modelo |
+| `/colecao` | Os seis relógios |
+| `/modelo/[slug]` | Um modelo: configurador, medidas e ficha. Os nomes são `kairo`, `alba`, `vesper`, `norte`, `cume` e `mare` |
+| `/pedido` | Fechamento do pedido e o código de acompanhamento |
+| `/protocolo` | Consulta do andamento de um pedido ou de uma visita |
+| `/privacidade` | O que o site guarda e por quê |
+| `/painel` | Agenda, pedidos e registro de atividade, só para a equipe |
+| `/painel/entrar` | Entrada da equipe |
+
+Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem por cima de qualquer página.
+
+## Onde fica cada coisa
+
+| Pasta ou arquivo | O que tem |
+| --- | --- |
+| `src/app/` | Uma pasta por rota, a página de erro e a de endereço inexistente |
+| `src/app/api/` | Os endereços da API. Cada arquivo só aponta para a regra, que mora em [`backend/`](../backend/README.md) |
+| `src/app/globals.css` | Cores, medidas, letras e as animações em CSS |
+| `src/proxy.ts` | Primeira conferência de cada visita: scripts permitidos e bloqueio de envio vindo de outro site |
+| `src/components/inicio/` | As seções da página inicial, uma por arquivo |
+| `src/components/dentro/` | O desmonte, a mesa de peças, a oficina e o fecho da página |
+| `src/components/modelo/` | Configurador, medidas e a vitrine da coleção |
+| `src/components/compra/` | Carrinho, fechamento e medida do pulso |
+| `src/components/agenda/` | Agendamento e consulta do protocolo |
+| `src/components/painel/` | Entrada e botões do painel |
+| `src/components/base/` | Peças usadas em todo o site: rolagem, painel lateral, fotos, links e o logotipo com ponteiros |
+| `src/lib/catalogo/` | Modelos, cores, medidas e contornos |
+| `src/lib/relogio/` | Textos das quinze peças, cena do desmonte e as telas do relógio, desenhadas ao vivo |
+| `src/lib/visor3d/` | O motor 3D do configurador |
+
+## Como as animações funcionam
+
+- **Entrada da abertura:** o relógio acende e recua, e as letras do nome se abrem para os lados. É feita em CSS e só roda quando a pessoa chega ao site, não a cada volta à página inicial.
+- **Tela do relógio:** é um desenho feito na hora, com a hora de quem visita, encaixado na perspectiva da foto.
+- **Seções presas à rolagem:** GSAP liga a posição da página ao que aparece. É assim em "Um dia com ele" e no desmonte.
+- **Desmonte:** cada etapa diz onde está cada peça, para onde a câmera olha e o que a tela mostra. Entre duas etapas, tudo é calculado no meio do caminho.
+- **Configurador:** a cena roda fora da linha principal do navegador. Se o aparelho não permite, roda na própria página; sem 3D, entra a foto do modelo.
+- **Troca de página:** a foto da coleção cresce até virar a do modelo, e o quadro da abertura vira a página do relógio por dentro. São as transições nativas do navegador, usadas pelo React.
+- **Menos movimento:** quando o aparelho pede isso, a rolagem volta ao normal e o desmonte vira uma página parada, com todos os textos.
+
+## O que fica guardado no navegador
+
+| O quê | Para quê |
+| --- | --- |
+| Itens do carrinho | Continuar a compra em outra visita. Guarda o que foi escolhido, nunca o preço |
+| Volta do pulso, em milímetros | Já abrir com o tamanho certo. A medida fica no aparelho: o pedido leva só o tamanho da pulseira |
+
+A equipe tem também o cookie da sessão do painel, que os scripts da página não conseguem ler. Não há cookies de anúncio nem de medição.
+
+## De onde vêm as fotos
+
+Todas as imagens do relógio, os filmes e os modelos 3D são feitos no [estúdio](../estudio/README.md) deste projeto. Não há foto de banco de imagens. A letra do site é a Mona Sans.
