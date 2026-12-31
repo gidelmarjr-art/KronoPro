@@ -16,13 +16,16 @@ def hexa(h, a=1.0):
     return tuple(((v / 12.92) if v <= .04045 else ((v + .055) / 1.055) ** 2.4) for v in c) + (a,)
 
 
-def zera(w, h, amostras=64, transp=False, exposicao=0.0):
-    bpy.ops.wm.read_factory_settings(use_empty=True)
-    sc = bpy.context.scene; pr = bpy.context.preferences.addons["cycles"].preferences
-    pr.compute_device_type = "OPTIX"; pr.get_devices()
+def zera_motor():
+    """Liga o Cycles na placa de vídeo, na cena que já estiver aberta."""
+    sc = bpy.context.scene; pr = bpy.context.preferences.addons["cycles"].preferences; pr.compute_device_type = "OPTIX"; pr.get_devices()
     for d in pr.devices: d.use = d.type == "OPTIX"
-    sc.render.engine = "CYCLES"; c = sc.cycles
-    c.device = "GPU"; c.samples = amostras; c.use_adaptive_sampling = True; c.adaptive_threshold = .03
+    sc.render.engine = "CYCLES"; sc.cycles.device = "GPU"; sc.cycles.samples = 96; mundo(1.0); return sc
+
+
+def zera(w, h, amostras=64, transp=False, exposicao=0.0):
+    bpy.ops.wm.read_factory_settings(use_empty=True); sc = zera_motor(); c = sc.cycles
+    c.samples = amostras; c.use_adaptive_sampling = True; c.adaptive_threshold = .03
     c.use_denoising = True; c.denoiser = "OPTIX"; c.max_bounces = 10; c.transparent_max_bounces = 16; c.transmission_bounces = 8; c.glossy_bounces = 5; c.diffuse_bounces = 3
     c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 6
     sc.render.resolution_x, sc.render.resolution_y = w, h; sc.render.film_transparent = transp
@@ -67,6 +70,14 @@ def vidro(nome, cor="#ffffff", ior=1.6):
     nt.links.new(mx.outputs[0], nt.nodes["Material Output"].inputs["Surface"]); return m
 
 
+# material do relógio -> conjunto de imagens de mapas.py
+CONJUNTO = dict(placa="placa", pecas="pecas", bateria="bateria", chassi="chassi", ferrite="bobina", ceramica="fundo", flex="flex", laminado="laminado")
+def _conjunto(nome, arq, tex):
+    m, nt, b = _novo(nome); i = lambda s, c: _imagem(nt, os.path.join(tex, f"{arq}-{s}.webp"), c); c, r, k = i("cor", True), i("rel", False), i("mat", False)
+    se, mx, nm = nt.nodes.new("ShaderNodeSeparateColor"), nt.nodes.new("ShaderNodeMix"), nt.nodes.new("ShaderNodeNormalMap"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"; mx.inputs[0].default_value = .6
+    nt.links.new(k.outputs[0], se.inputs[0]); nt.links.new(c.outputs[0], mx.inputs[6]); nt.links.new(se.outputs[0], mx.inputs[7]); nt.links.new(mx.outputs[2], b.inputs["Base Color"]); nt.links.new(se.outputs[1], b.inputs["Roughness"]); nt.links.new(se.outputs[2], b.inputs["Metallic"]); nt.links.new(r.outputs[0], nm.inputs["Color"]); nt.links.new(nm.outputs[0], b.inputs["Normal"]); return m
+
+
 def material(nome, cor="titanio", tela=None, luz=None, brilho=1.0):
     ch = (nome, cor, tela, luz, brilho)
     if ch in _MAT: return _MAT[ch]
@@ -87,20 +98,19 @@ def material(nome, cor="titanio", tela=None, luz=None, brilho=1.0):
     elif nome == "vidro": m, *_ = _novo(nome, Base_Color=(.003, .003, .004, 1), Roughness=.08, Coat_Weight=.4)
     elif nome == "sinal": m, *_ = _novo(nome, Base_Color=hexa(SINAL), Roughness=.42)
     elif nome == "aco": m, *_ = _novo(nome, Base_Color=hexa("#c4c8cb"), Metallic=1.0, Roughness=.2)
-    elif nome == "escudo": m, *_ = _novo(nome, Base_Color=hexa("#b9bdc0"), Metallic=1.0, Roughness=.32)
     elif nome == "ouro": m, *_ = _novo(nome, Base_Color=hexa("#d9a850"), Metallic=1.0, Roughness=.24)
     elif nome == "cobre": m, *_ = _novo(nome, Base_Color=hexa("#c8693a"), Metallic=1.0, Roughness=.22, Coat_Weight=.6)
-    elif nome == "placa":
-        m, nt, b = _novo(nome, Roughness=.36, Coat_Weight=.5, Coat_Roughness=.15); nt.links.new(_imagem(nt, os.path.join(tex, "placa.webp")).outputs[0], b.inputs["Base Color"])
-    elif nome == "chip":
-        m, nt, b = _novo(nome, Roughness=.42); nt.links.new(_imagem(nt, os.path.join(tex, "chip.webp")).outputs[0], b.inputs["Base Color"])
-    elif nome == "bateria":
-        m, nt, b = _novo(nome, Roughness=.4, Coat_Weight=.35, Coat_Roughness=.2); nt.links.new(_imagem(nt, os.path.join(tex, "bateria.webp")).outputs[0], b.inputs["Base Color"])
-    elif nome == "ceramica":
-        m, nt, b = _novo(nome, Roughness=.16, Coat_Weight=.4); mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"
-        nt.links.new(_imagem(nt, os.path.join(tex, "fundo.webp"), False).outputs[0], mx.inputs[0]); mx.inputs[6].default_value = hexa("#101216"); mx.inputs[7].default_value = hexa("#aeb4ba"); nt.links.new(mx.outputs[2], b.inputs["Base Color"])
+    elif nome == "ceramica" and not os.path.exists(os.path.join(tex, "fundo-mat.webp")): m, *_ = _novo(nome, Base_Color=hexa("#101216"), Roughness=.16)
+    elif nome in CONJUNTO: m = _conjunto(nome, CONJUNTO[nome], tex)
     elif nome == "led": m, *_ = _novo(nome, Base_Color=hexa("#0c3a22"), Roughness=.1, Emission_Color=hexa("#27ff8b"), Emission_Strength=2.2 * brilho, Coat_Weight=1.0)
-    elif nome == "fotodiodo": m, *_ = _novo(nome, Base_Color=hexa("#141a2a"), Roughness=.08, Coat_Weight=1.0)
+    elif nome == "fotodiodo": m, *_ = _novo(nome, Base_Color=hexa("#0b1226"), Roughness=.08, Coat_Weight=1.0)
+    elif nome == "lente": m = vidro(nome, ior=1.45)
+    elif nome == "borracha": m, *_ = _novo(nome, Base_Color=hexa("#141517"), Roughness=.6)
+    elif nome == "poliimida": m, nt, b = _novo(nome, Base_Color=hexa("#c9801c"), Roughness=.16, Alpha=.6, Coat_Weight=.4)
+    elif nome == "halo":                                            # brilho em volta da luz: soma, sem tampar
+        m = bpy.data.materials.new(nome); m.use_nodes = True; nt = m.node_tree; nt.nodes.remove(nt.nodes["Principled BSDF"]); uv, g, mp, e, t, ad = (nt.nodes.new("ShaderNode" + x) for x in ("UVMap", "TexGradient", "Mapping", "Emission", "BsdfTransparent", "AddShader")); g.gradient_type = "QUADRATIC_SPHERE"
+        mp.inputs["Location"].default_value = (-1, -1, 0); mp.inputs["Scale"].default_value = (2, 2, 1); e.inputs[0].default_value = hexa("#2cff92"); pr = nt.nodes.new("ShaderNodeMath"); pr.operation = "MULTIPLY"; pr.inputs[1].default_value = .8 * brilho
+        nt.links.new(uv.outputs[0], mp.inputs[0]); nt.links.new(mp.outputs[0], g.inputs[0]); nt.links.new(g.outputs[1], pr.inputs[0]); nt.links.new(pr.outputs[0], e.inputs[1]); nt.links.new(e.outputs[0], ad.inputs[0]); nt.links.new(t.outputs[0], ad.inputs[1]); nt.links.new(ad.outputs[0], nt.nodes["Material Output"].inputs["Surface"])
     elif nome == "silicone":
         m, nt, b = _novo(nome, Base_Color=hexa(C["silicone"][1]), Roughness=.5, Specular_IOR_Level=.4); _grao(nt, b, 90, .06)
     elif nome == "couro":
@@ -114,34 +124,35 @@ def material(nome, cor="titanio", tela=None, luz=None, brilho=1.0):
         mx = nt.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; nt.links.new(ck.outputs[0], mx.inputs[0]); c = hexa(C["trama"][1]); mx.inputs[6].default_value = (c[0] * .35, c[1] * .35, c[2] * .35, 1); mx.inputs[7].default_value = c; nt.links.new(mx.outputs[2], b.inputs["Base Color"])
     elif nome == "linha": m, *_ = _novo(nome, Base_Color=hexa("#e6dccb"), Roughness=.8)
     elif nome == "furo": m, *_ = _novo(nome, Base_Color=(.002, .002, .002, 1), Roughness=.9)
-    elif nome == "malha": m, *_ = _novo(nome, Base_Color=hexa("#5a5f66"), Metallic=1.0, Roughness=.5)
-    elif nome == "substrato": m, *_ = _novo(nome, Base_Color=hexa("#143a34"), Roughness=.4)
-    elif nome == "capacitor": m, *_ = _novo(nome, Base_Color=hexa("#7a6248"), Roughness=.45)
-    elif nome in ("cabo", "fita"): m, *_ = _novo(nome, Base_Color=hexa("#a5661c"), Roughness=.35, Coat_Weight=.4)
-    else: m, *_ = _novo(nome, Base_Color=hexa({"resina": "#1a1c1f", "polimero": "#26292d", "ferrite": "#3a3c40"}.get(nome, "#222427")), Roughness=.45)
+    else: m, *_ = _novo(nome, Base_Color=hexa("#222427"), Roughness=.45)
     _MAT[ch] = m; return m
 
 
 # ---------- montagem ----------
+MIOLO = ("__pecas", "__placa", "__bateria", "__chassi", "__halo", "__led")          # retalhos abertos, que já saem virados de miolo.py
 def malha(nome, V, F, UV=None, mat=None, angulo=32):
+    miolo = nome.split(".")[0].endswith(MIOLO)
     me = bpy.data.meshes.new(nome); me.from_pydata(np.asarray(V).tolist(), [], [tuple(f) for f in F]); me.update()
     if UV is not None:
         uv = me.uv_layers.new(name="UVMap"); idx = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", idx); q = np.asarray(UV)[idx].copy()
-        if nome.startswith("luz"):                                   # o ângulo dá a volta: a face que cruza as 12 horas não pode atravessar a imagem inteira
+        volta = next((v for k, v in dict(luz=1, caixa=17, bateria__laminado=10).items() if nome.startswith(k)), 0)
+        if volta:                                                    # o contorno dá a volta: a face que fecha o anel não pode atravessar a imagem inteira
             for p in me.polygons:
                 li = list(p.loop_indices); u = q[li, 0]
-                if u.max() - u.min() > .5: q[li, 0] = np.where(u < .5, u + 1, u)
+                if u.max() - u.min() > volta / 2: q[li, 0] = np.where(u < volta / 2, u + volta, u)
         uv.data.foreach_set("uv", q.ravel())
     bm = bmesh.new(); bm.from_mesh(me)
     if nome.startswith(("tela__imagem", "luz")):                     # folhas abertas: precisam olhar para a frente
         bm.normal_update()
         for f in bm.faces:
             if f.normal.z < 0: f.normal_flip()
-    else: bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    elif not miolo: bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     bm.to_mesh(me); bm.free()
     me.polygons.foreach_set("use_smooth", [True] * len(me.polygons)); me.set_sharp_from_angle(angle=math.radians(angulo))
     if mat: me.materials.append(mat)
-    o = bpy.data.objects.new(nome, me); bpy.context.collection.objects.link(o); return o
+    o = bpy.data.objects.new(nome, me); bpy.context.collection.objects.link(o)
+    if miolo: w = o.modifiers.new("peso", "WEIGHTED_NORMAL"); w.mode = "FACE_AREA"; w.weight = 60; w.keep_sharp = True     # a face grande manda na normal: tampa reta fica reta, e só o chanfro brilha
+    return o
 
 
 def monta(slug="kairo", cor="titanio", pulseira="silicone", interno=False, tela=None, luz=None, brilho=1.0, escala=.1):

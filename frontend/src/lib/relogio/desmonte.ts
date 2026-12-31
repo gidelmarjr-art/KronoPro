@@ -1,6 +1,6 @@
 import * as T from "three";
 import { agora, aro, desenha, type Aro, type Tela } from "./telas";
-import { aroDeLuz, carregador, estudio, mapa, material, mola, tecidos, type Mola } from "./pecas3d";
+import { aroDeLuz, carregador, conjuntos, estudio, halo, material, modeloLeve, mola, type Mola } from "./pecas3d";
 
 /**
  * O Kairo que se desmonta com a rolagem. Cada ato diz onde está cada peça (milímetros sobre o eixo do relógio),
@@ -30,8 +30,8 @@ export const TUDO = 7;
 
 /** Peça escolhida na vista aberta: quantos milímetros cabem no palco quando ela vem à frente, e se vira de costas. */
 const PERTO: Record<Peca, { larg: number; vira?: number; de?: Grupo[] }> = {
-  cristal: { larg: 92 }, aro: { larg: 92 }, luz: { larg: 88 }, tela: { larg: 86 }, chip: { larg: 46 }, placa: { larg: 84 }, bateria: { larg: 80 }, motor: { larg: 52 }, som: { larg: 52 },
-  bobina: { larg: 80, vira: 1 }, coroa: { larg: 56 }, caixa: { larg: 114, de: ["caixa", "botao"] }, sensores: { larg: 70, vira: 1 }, fundo: { larg: 88, vira: 1 }, pulseiras: { larg: 268, de: ["pulseiraA", "pulseiraB"] },
+  cristal: { larg: 92 }, aro: { larg: 92 }, luz: { larg: 88 }, tela: { larg: 86 }, chip: { larg: 38 }, placa: { larg: 74 }, bateria: { larg: 70 }, motor: { larg: 40 }, som: { larg: 40 },
+  bobina: { larg: 74, vira: 1 }, coroa: { larg: 36 }, caixa: { larg: 114, de: ["caixa", "botao"] }, sensores: { larg: 54, vira: 1 }, fundo: { larg: 88, vira: 1 }, pulseiras: { larg: 268, de: ["pulseiraA", "pulseiraB"] },
 };
 
 export type Desmonte = { progresso: (u: number) => void; abre: (v: number) => void; escolhe: (p: Peca | null) => void; medir: () => void; visivel: (v: boolean) => void; destruir: () => void };
@@ -40,10 +40,16 @@ type Op = { calmo: boolean; fonte: string; aoEscolher: (p: Peca | null) => void 
 const suave = (t: number) => t * t * t * (t * (t * 6 - 15) + 10), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<Desmonte> {
-  const rend = new T.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, powerPreference: "high-performance" });
+  // os arquivos saem na frente: baixam e abrem fora da linha principal enquanto a luz do estúdio é calculada aqui
+  const leve = Math.min(innerWidth, innerHeight) < 700, pedidos = Promise.all([conjuntos("/modelos/tex/", leve), modeloLeve("/modelos/kairo-aberto.glb"), carregador.loadAsync("/modelos/kairo-silicone.glb")]); pedidos.catch(() => {});
+  const rend = new T.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, powerPreference: "high-performance" }); rend.debug.checkShaderErrors = process.env.NODE_ENV !== "production"; // perguntar por erro trava a tela até o shader compilar
   rend.toneMapping = T.NeutralToneMapping; rend.toneMappingExposure = 1.06; rend.setClearColor(0, 0);
+  const folga = () => new Promise<void>((ok) => setTimeout(ok)); await folga(); // cada etapa pesada numa volta própria, para o toque e a rolagem passarem no meio
   const cena = new T.Scene(), cam = new T.PerspectiveCamera(15, 1.6, 10, 3000); cena.environment = estudio(rend, true);
-  const chave = new T.DirectionalLight("#fffaf4", 1.5); chave.position.set(-60, 90, 120); const contra = new T.DirectionalLight("#dbe6f7", 1); contra.position.set(80, 40, -120); cena.add(chave, contra);
+  const chave = new T.DirectionalLight("#fff8ef", 2.6), contra = new T.DirectionalLight("#dbe6f7", 1); contra.position.set(80, 40, -120); cena.add(chave, chave.target, contra);
+  // sombra de uma peça na outra. No celular fica só a oclusão que já vem gravada nas peças: a sombra ao vivo desenha tudo duas vezes
+  rend.shadowMap.enabled = !leve; rend.shadowMap.type = T.PCFShadowMap; chave.castShadow = !leve; chave.shadow.mapSize.setScalar(2048); chave.shadow.camera.near = 20; chave.shadow.camera.far = 420; chave.shadow.radius = 3; chave.shadow.normalBias = .05; chave.shadow.bias = -.0004;
+  const LUZ = new T.Vector3(-.42, .62, .66).normalize();
   const giro = new T.Group(), corpo = new T.Group(); giro.add(corpo); cena.add(giro);
 
   /* ---- tela viva ---- */
@@ -51,19 +57,20 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
   const imagem = new T.CanvasTexture(lona); imagem.colorSpace = T.SRGBColorSpace; imagem.anisotropy = 8;
   const luz = aroDeLuz();
 
-  const pasta = "/modelos/tex/";
-  const [placa, chip, bateria, fundo, aberto, pulseira] = await Promise.all([mapa(pasta + "placa.webp"), mapa(pasta + "chip.webp"), mapa(pasta + "bateria.webp"), mapa(pasta + "fundo-cor.webp"), carregador.loadAsync("/modelos/kairo-aberto.glb"), carregador.loadAsync("/modelos/kairo-silicone.glb")]);
-  const panos = tecidos(), extra = { mapas: { placa, chip, bateria, fundo, ...panos }, tela: imagem, luz: luz.material };
+  const [conj, aberto, pulseira] = await pedidos; await folga();
+  const brilho = halo(), extra = { mapas: { halo: brilho }, conj, tela: imagem, luz: luz.material };
 
   /* ---- cada peça ganha seu grupo ---- */
   const grupos = new Map<Grupo, T.Group>(), centros = new Map<Grupo, T.Vector3>(), feitos = new Map<string, T.Material>(), alvosRaio: T.Mesh[] = [];
-  const pega = (n: string) => { let m = feitos.get(n); if (!m) feitos.set(n, (m = material(n, "titanio", extra))); return m; };
+  // com oclusão assada nos vértices (estudio/exportar.py), o material multiplica a cor por ela
+  const pega = (n: string, ao: boolean) => { const k = n + (ao ? "+ao" : ""); let m = feitos.get(k); if (!m) { m = material(n, "titanio", extra); if (ao) m.vertexColors = true; feitos.set(k, m); } return m; };
+  const SEM_SOMBRA = /^(safira|lente|halo|luz|led|poliimida)/;
   for (const cenario of [aberto.scene, pulseira.scene]) {
     const pecas: T.Mesh[] = []; cenario.traverse((o) => { if ((o as T.Mesh).isMesh) pecas.push(o as T.Mesh); });
     for (const m of pecas) {
       const [parte, mat] = (m.name || m.parent?.name || "").split("__"), nome = parte.split("_")[0] as Grupo;
       let g = grupos.get(nome); if (!g) { g = new T.Group(); g.name = nome; grupos.set(nome, g); corpo.add(g); }
-      m.material = pega(mat.replace(/_?\d+$/, "")); if (mat.startsWith("safira") && nome === "cristal") m.renderOrder = 4; else if (mat.startsWith("safira")) m.renderOrder = 2;
+      m.material = pega(mat.replace(/_?\d+$/, ""), !!m.geometry.attributes.color); m.userData.sombra = !SEM_SOMBRA.test(mat); m.receiveShadow = !SEM_SOMBRA.test(mat) && mat !== "imagem"; if (mat.startsWith("safira") && nome === "cristal") m.renderOrder = 4; else if (mat.startsWith("safira")) m.renderOrder = 2;
       m.userData.g = nome; g.add(m); alvosRaio.push(m);
     }
   }
@@ -105,6 +112,8 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
     // a peça escolhida sai da fila, vem para a frente de tudo, cresce e vira de frente; um véu escurece as outras
     const perto = dist * .36; frente.set(olha.x, olha.y, olha.z + perto).applyQuaternion(qBase.setFromEuler(giro.rotation).invert());
     veu.position.set(olha.x, olha.y, olha.z + Math.min(95, perto * .7)); veu.visible = foco > .002; (veu.material as T.MeshBasicMaterial).opacity = .88 * foco;
+    // a luz segue o enquadramento, para a sombra ter sempre a mesma nitidez; com uma peça à frente, segue a peça
+    chave.target.position.set(olha.x, olha.y, olha.z + perto * foco); chave.position.copy(chave.target.position).addScaledVector(LUZ, 200); const lado = larg * mix(mix(.8, 1.05, eTudo), .7, foco), sc = chave.shadow.camera; if (Math.abs(sc.right - lado) > .01) { sc.left = sc.bottom = -lado; sc.right = sc.top = lado; sc.updateProjectionMatrix(); }
     grupos.forEach((g, n) => {
       const z = mix(za(A, n), za(B, n), f) + tease * ABERTO[n] * .62; let y = 0, x = 0;
       const pul = mix(A.pul, B.pul, f) + tease * 16; if (n === "pulseiraA") y = pul; if (n === "pulseiraB") y = -pul;
@@ -116,11 +125,12 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
         g.position.add(meio).lerp(frente, m.x).sub(v1.copy(meio).multiplyScalar(k).applyQuaternion(q2)); if (p === "pulseiras") g.position.add(v1.set(0, y * k * m.x, 0).applyQuaternion(q2)); g.quaternion.copy(q2); g.scale.setScalar(k);
       }
       g.visible = Math.abs(z) < LONGE - 45 && Math.abs(y) < LONGE - 10;
+      const perde = Math.abs(z) > 62; g.children.forEach((m) => { m.castShadow = m.userData.sombra && !perde; }); // o que já saiu do quadro não faz sombra em quem ficou
     });
 
     /* tela e aro do ato mais próximo */
-    const P = ATOS[Math.round(c)], h = agora(), nome = escolhida === "luz" ? "escuta" : P.tela, chave = nome === "escuta" || nome === "pulso" ? String(t) : `${nome}${h.h}${h.m}${nome === "ponteiros" ? Math.floor(h.s * 8) : ""}`;
-    if (chave !== desenhada) { desenhada = chave; desenha(g2, 768, nome, { ...h, s: nome === "escuta" || nome === "pulso" ? t : h.s }, op.fonte); imagem.needsUpdate = true; }
+    const P = ATOS[Math.round(c)], h = agora(), nome = escolhida === "luz" ? "escuta" : P.tela, quadro = nome === "escuta" || nome === "pulso" ? String(t) : `${nome}${h.h}${h.m}${nome === "ponteiros" ? Math.floor(h.s * 8) : ""}`;
+    if (quadro !== desenhada) { desenhada = quadro; desenha(g2, 768, nome, { ...h, s: nome === "escuta" || nome === "pulso" ? t : h.s }, op.fonte); imagem.needsUpdate = true; }
     const padrao = escolhida === "luz" ? "escuta" : P.aro; aro(padrao, padrao === "escuta" ? { ...h, s: t % 60 } : h, luz.valores); luz.atualiza();
     return foco;
   }
@@ -157,8 +167,11 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
   tela.addEventListener("pointerup", solta, o); tela.addEventListener("pointercancel", solta, o);
   tela.addEventListener("pointerleave", () => { oX = oY = 0; mouse = null; }, o);
 
-  medir(); posa(0); await rend.compileAsync(cena, cam);
-  // força o envio de texturas e malhas agora, e não no meio da rolagem
+  medir(); posa(0);
+  // materiais compilam em paralelo; as imagens sobem para a placa de vídeo uma por quadro, sem travar a página
+  const compila = rend.compileAsync(cena, cam);
+  for (const t of new Set(Object.values(conj).flatMap((c) => Object.values(c)))) if (t && vivo) { rend.initTexture(t); await folga(); }
+  await compila;
   grupos.forEach((g) => { g.visible = true; }); rend.render(cena, cam); id = requestAnimationFrame(laco);
   return {
     progresso(v) { alvoU = v; if (op.calmo) u = v; },
@@ -166,7 +179,7 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
     escolhe(p) { if (p !== escolhida) { aY = 0; aX = 0; } escolhida = p; sujo = true; const v = grupos.get("cristal"); v?.children.forEach((m) => { m.renderOrder = p === "cristal" ? 6 : 4; }); },
     medir, visivel(v) { vis = v; sujo = true; },
     destruir() {
-      vivo = false; cancelAnimationFrame(id); corte.abort(); feitos.forEach((m) => m.dispose()); luz.solta(); [placa, chip, bateria, fundo, imagem, panos.trama, panos.couro].forEach((t) => t.dispose());
+      vivo = false; cancelAnimationFrame(id); corte.abort(); feitos.forEach((m) => m.dispose()); luz.solta(); [imagem, brilho, ...Object.values(conj).flatMap((c) => Object.values(c))].forEach((t) => t?.dispose()); chave.shadow.map?.dispose();
       alvosRaio.forEach((m) => m.geometry.dispose()); cena.environment?.dispose(); rend.dispose(); rend.forceContextLoss();
     },
   };

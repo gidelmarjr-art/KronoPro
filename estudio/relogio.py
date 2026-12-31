@@ -1,6 +1,7 @@
 """Os relógios KronoPro, peça por peça. Cada parte sai como 'peca__material': o site e o estúdio separam por peça e pintam por material."""
 import math
 import numpy as np
+import miolo
 from malha import TAU, arred, bloco, curva, disco, fita, gira, junta, ret, super_, torno, tubo
 
 # a, b: meia largura e meia altura da caixa; n: forma do contorno; alt: espessura relativa; aro: acabamento do anel; pul: largura da pulseira no encaixe
@@ -37,6 +38,9 @@ def externas(m, interno=False):
     # caixa em dois degraus, com uma fresta entre eles: o disco parece solto sobre a base
     per = arred([(-4.6, -3.7), (-1.9, -3.7, .5), (-.75, -1.55, .5), (-1.35, -1.15), (-1.35, -.75), (0, -.4, .35), (0, 1.75, .45), (-.75, 2.5, .25), (-1.6, 2.5), (-1.6, 1.9), (-2.7, 1.9), (-2.7, -2.7), (-4.6, -2.7)])
     P["caixa__metal"] = [torno(c, [(d, z * k) for d, z in per])]
+    if interno:                                                      # UV corrido (8 mm por ladrilho), para o jateado do metal
+        V, F = P["caixa__metal"][0]; n = len(V) // len(per); v = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(np.array(per), axis=0), axis=1))]) / 8
+        P["caixa__metal"] = [(V, F, np.stack([np.tile(np.arange(n) / n * 17, len(per)), np.repeat(v, n)], 1))]
     larg, lt = m["pul"] + 2.2, []
     # as pontes nascem na borda do degrau de baixo e descem para a pulseira
     for s in (1, -1):
@@ -57,7 +61,7 @@ def externas(m, interno=False):
             for j in range(K):
                 F.append((i * K + j, i * K + (j + 1) % K, (i + 1) * K + (j + 1) % K, (i + 1) * K + j))
         F += [tuple(range(K)), tuple(range((n - 1) * K, n * K))]
-        lt.append((np.array(V), F))
+        V = np.array(V); lt.append((V, F, V[:, :2] / 8))
     P["caixa__metal"] += lt
 
     # aro: anel fino com a marcação do modelo
@@ -91,6 +95,8 @@ def externas(m, interno=False):
     raio = m["a"] - .55
     def poe(V, ang, y=0, z=.55 * k):
         V = gira(np.asarray(V) * [.94 * k, .94 * k, 1], "y", 90); V[:, 0] += raio; return gira(V, "z", ang) + [0, y, z]
+    if interno:
+        (hv, hF, hu), aneis = miolo.haste(); P["coroa__pecas"] = [(poe(hv, ang_c, y0), hF, hu)]; P["coroa__borracha"] = [(poe(v, ang_c, y0), f) for v, f in aneis]
     P["coroa__metal"] = [(poe(V, ang_c, y0), F)]; P["coroa__sinal"] = [(poe(Vs, ang_c, y0), Fs)]; P["coroa__aco"] = [(poe(he, ang_c, y0), hf)]
     bV, bF = bloco(1.9, 7.2, 1.25, .95, .3)
     P["botao__metal"] = [(poe(bV, -24 if m["n"] < 2.5 else 0, 0 if m["n"] < 2.5 else -m["b"] * .3, .65 * k), bF)]
@@ -108,77 +114,8 @@ def externas(m, interno=False):
     E.append(disco(2.3, .22, .04, (0, 0, -4.36 * k), 40))
     P["sensores__placa"], P["sensores__led"], P["sensores__fotodiodo"] = S, E, G
     if interno:
-        P.update(internas(m, c))
-    return P
-
-
-def internas(m, c):
-    """O miolo do Kairo: vedação, antena, placa, bateria, motor, som, chassi e bobina."""
-    P, rng = {}, np.random.default_rng(7)
-    P["vedacao__sinal"] = [torno(super_(18.35, 18.35), [(.33 * math.cos(t), 2.0 + .3 * math.sin(t)) for t in np.arange(10) / 10 * TAU])]
-    # cabo que liga a tela à placa
-    cam, _ = curva([(-9, 2.02), (-13.5, 1.9), (-15.6, 1.5), (-14.6, .95), (-12, .95)], 40)
-    P["tela__cabo"] = [fita(cam, lambda t: np.array([(-3.2, 0), (3.2, 0), (3.2, .12), (-3.2, .12)]))[:2]]
-
-    # placa: disco com recortes para a coroa e os parafusos
-    def recorte(f):
-        g = lambda alvo, larg: np.clip(1 - np.abs((f - alvo + math.pi) % TAU - math.pi) / larg, 0, 1)
-        liso = lambda x: x * x * (3 - 2 * x)
-        return -(liso(g(math.radians(24), .2)) * 3.4 + liso(g(math.radians(204), .34)) * 2.2 + sum(liso(g(math.radians(w), .11)) * 1.4 for w in (70, 140, 250, 320)))
-    cp = super_(17.1, 17.1, 2, 480, recorte)
-    V, F = torno(cp, [(-.05, .55, 1, 1), (0, .6, 1, 1), (0, 1.1, 1, 1), (-.05, 1.15, 1, 1)], False, (True, True))
-    P["placa__placa"] = [(V, F, np.stack([V[:, 0] / 34.2 + .5, V[:, 1] / 34.2 + .5], 1))]
-    z = 1.15
-    grandes = [(-2.2, 2.4, 9.4, 9.4), (8.3, 6.6, 6.2, 5.0), (6.6, -5.4, 7.6, 5.8), (-6.6, -8.4, 8.4, 5.2), (-10.8, 3.6, 4.2, 6.2), (1.0, 11.6, 5.4, 3.4), (1.6, -13.2, 7.4, 2.0)]
-    V, F = bloco(9.4, 9.4, .5, .5, .05, (-2.2, 2.4, z)); P["placa__substrato"] = [(V, F)]
-    V, F = bloco(7.4, 7.4, .5, .25, .08, (-2.2, 2.4, z + .5)); P["chip__chip"] = [(V, F, np.stack([(V[:, 0] + 2.2) / 7.4 + .5, (V[:, 1] - 2.4) / 7.4 + .5], 1))]
-    P["placa__escudo"] = [bloco(7.6, 5.8, .8, .4, .14, (6.6, -5.4, z)), bloco(8.4, 5.2, .75, .4, .14, (-6.6, -8.4, z))]
-    P["placa__resina"] = [bloco(6.2, 5.0, .7, .15, .06, (8.3, 6.6, z)), bloco(4.2, 6.2, .6, .15, .06, (-10.8, 3.6, z)), bloco(5.4, 3.4, .55, .15, .06, (1.0, 11.6, z)), bloco(7.4, 2.0, .6, .2, .08, (1.6, -13.2, z))]
-    ouro, corpo, livre = [], [], [(x, y, w / 2 + .35, h / 2 + .35) for x, y, w, h in grandes]
-    tent = 0
-    while len(corpo) < 150 and tent < 6000:
-        tent += 1
-        g, r = rng.random() * TAU, 15.4 * math.sqrt(rng.random()); x, y = r * math.cos(g), r * math.sin(g)
-        w, h = (1.0, .5) if rng.random() < .8 else (1.6, .8)
-        if rng.random() < .5: w, h = h, w
-        if (abs(x - 14) < 3.4 and abs(y - 6) < 3.4) or any(abs(x - X) < W + w / 2 and abs(y - Y) < H + h / 2 for X, Y, W, H in livre): continue
-        livre.append((x, y, w / 2 + .22, h / 2 + .22)); a = .42 if max(w, h) < 1.2 else .6
-        corpo.append(bloco(w * (.56 if w > h else 1), h * (.56 if h > w else 1), a, .04, .03, (x, y, z), 1))
-        for s in (-1, 1):
-            d = (s * w * .37, 0) if w > h else (0, s * h * .37)
-            ouro.append(bloco(w * .26 if w > h else h if False else w, h if w > h else h * .26, a + .02, .04, .03, (x + d[0], y + d[1], z), 1))
-    for i in range(14): ouro.append(bloco(.28, .9, .22, .05, .04, (-1.4 + i * .46, -14.1, z), 1))
-    P["placa__capacitor"], P["placa__ouro"] = corpo, ouro
-
-    # parafusos com fenda em estrela
-    pf = []
-    for w in (70, 140, 250, 320):
-        x, y = 16.0 * math.cos(math.radians(w)), 16.0 * math.sin(math.radians(w))
-        cab = torno(super_(.95, .95, 2, 36), [(-.55, -.0), (-.5, -2.4), (-.35, -2.6), (-.35, 0), (-.05, 0), (0, .08), (0, .42), (-.12, .52)], False, (True, False))
-        fur = torno(super_(.5, .5, 2, 36, lambda f: -(.5 + .5 * np.cos(f * 6))), [(.33, .52, 1, 0), (0, .52, 1, .14), (0, .18, 1, .14)], False, (False, True))
-        for V, F in (cab, fur): pf.append((V + [x, y, 1.15], F))
-    P["parafusos__aco"] = pf
-
-    # bateria, motor e alto-falante dividem o mesmo andar
-    V, F = torno(ret(20.6, 24.6, 3.2, 8), [(-.35, -1.75), (0, -1.45), (0, .0), (-.35, .3)], False, (True, True))
-    P["bateria__bateria"] = [(V, F, np.stack([V[:, 0] / 20.6 + .5, V[:, 1] / 24.6 + .5], 1))]
-    V, F = bloco(7, 1.7, .5, .3, .1, (0, 11.6, .28)); P["bateria__fita"] = [(V, F)]
-    P["motor__aco"] = [bloco(4.3, 13.6, 2.0, .9, .25, (13.2, -1.2, -1.75))]
-    P["motor__ouro"] = [bloco(1.4, .7, .14, .1, .03, (13.2, s, .25)) for s in (3.4, 1.9)]
-    P["som__resina"] = [bloco(4.3, 13.6, 2.0, .9, .25, (-13.2, 0, -1.75))]
-    P["som__malha"] = [bloco(2.6, 9.6, .16, 1.2, .05, (-13.2, 0, .25))]
-
-    # chassi: prato de polímero com parede baixa
-    P["chassi__polimero"] = [torno(super_(18.3, 18.3), [(0, -2.35), (0, .3), (-.8, .3), (-.8, -2.0), (-9, -2.0), (-9, -2.35)])] + \
-        [disco(1.25, 2.4, .1, (16.0 * math.cos(math.radians(w)), 16.0 * math.sin(math.radians(w)), -2.0), 28) for w in (70, 140, 250, 320)]
-    P["chassi__sinal"] = [bloco(1.0, 5.4, .1, .4, .02, (16.6 * math.cos(math.radians(w)), 16.6 * math.sin(math.radians(w)), .28)) for w in (180,)]
-
-    # bobina de carga: fio de cobre em espiral sobre ferrite
-    voltas, pts = 9, []
-    for i in range(voltas * 72 + 1):
-        t = i / 72; r = 7.6 + t * .74; pts.append((r * math.cos(t * TAU), r * math.sin(t * TAU), -2.86))
-    P["bobina__cobre"] = [tubo(pts, .3, 7)]
-    P["bobina__ferrite"] = [torno(super_(15.1, 15.1), [(0, -2.42), (0, -2.56), (-8.2, -2.56), (-8.2, -2.42)])]
+        for x in ("placa", "led", "fotodiodo"): del P["sensores__" + x]
+        P.update({**miolo.sensores(a), **miolo.montar()})
     return P
 
 

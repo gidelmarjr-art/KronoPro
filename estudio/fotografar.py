@@ -162,7 +162,7 @@ def recurso(qual):
         mundo(.5, "#2b3f66"); solido("chao", bloco(120, 120, 1, 1, .1), tinta("#0e1524", .35, .5), 1, (0, 0, -1)); area((-10, 8, 12), (0, 0, 3), 5, 1500, "#9db6ff", 9); area((12, -6, 5), (0, 0, 3), 2, 700, "#ffd2b0", 9)
         r, _ = monta("kairo", "grafite", "silicone", tela=tela("escuta"), luz="luz", brilho=1.7); r.rotation_euler = Euler((R(52), 0, R(-18)), "XYZ"); pousa(r); camera((0, -30, 21), (.2, 0, 3.7), 118, 5); return r
     def pulso():   # os sensores do fundo
-        mundo(.4, "#d6e0e0"); estudio("#7c998f"); luz_produto(); r, _ = monta("kairo", "aco", None, tela=None, luz="luz", brilho=1.0); r.rotation_euler = Euler((R(-64), R(8), R(28)), "XYZ"); r.location = (0, 0, 4.4); camera((0, -30, 6), (.1, 0, 4.3), 128); return r
+        mundo(.4, "#d6e0e0"); estudio("#7c998f"); luz_produto(); r, _ = monta("kairo", "aco", None, True, tela=None, luz="luz", brilho=1.0); r.rotation_euler = Euler((R(-64), R(8), R(28)), "XYZ"); r.location = (0, 0, 4.4); camera((0, -30, 6), (.1, 0, 4.3), 128); return r
     def treino():  # três relógios em fila
         frente = None
         mundo(.5, "#e9b79f"); estudio("#d5663c"); sol((-.7, .4, -.42), 5, "#ffd6a0", .7); area((-9, -14, 14), (0, 0, 3), 7, 1300, "#ffffff", 7)
@@ -201,12 +201,12 @@ def faixa(qual):
 
 def aberto(qual):
     """O Kairo desmontado, parado: a imagem de quem não tem 3D ou prefere menos movimento."""
-    quadro(2000, 1250, 120); mundo(.3, "#c9d3dc"); area((-6, -9, 12), (0, 0, 0), 7, 900, "#eaf2ff", 5); area((10, 3, 9), (0, 0, 0), 3, 420, "#fff1e0", 12); area((0, 12, 3), (0, 0, 0), 14, 420, "#ffffff", 3); area((-12, 2, -2), (0, 0, 0), 3, 300, "#dfe9ff", 10)
+    quadro(2000, 1250, 120); mundo(.34, "#c9d3dc"); area((-9, -11, 9), (0, 0, 0), 9, 1500, "#eef4ff", 5); area((10, 3, 9), (0, 0, 0), 3, 420, "#fff1e0", 12); area((0, 12, 3), (0, 0, 0), 14, 420, "#ffffff", 3); area((-12, 2, -2), (0, 0, 0), 3, 300, "#dfe9ff", 10)
     r, P = monta("kairo", "titanio", "silicone", True, tela=tela("mostrador"), luz="luz", brilho=1.2)
-    for k, z in dict(cristal=44, aro=36, luz=30, tela=22, vedacao=15, parafusos=11, chip=9, placa=4, bateria=-6, motor=-6, som=-6, chassi=-16, bobina=-23, caixa=-34, coroa=-34, botao=-34, sensores=-45, fundo=-54).items(): P[k].location.z = z
+    for k, z in dict(cristal=56, aro=48, luz=42, tela=33, vedacao=23, parafusos=18, chip=15, placa=8, bateria=-5, motor=-5, som=-5, chassi=-17, caixa=-28, coroa=-28, botao=-28, bobina=-42, sensores=-52, fundo=-61).items(): P[k].location.z = z
     P["coroa"].location.x = 9
     for k in ("pulseiraA", "pulseiraB"): [setattr(o, "hide_render", True) for o in (P[k], *P[k].children_recursive)]
-    r.rotation_euler = Euler((R(74), 0, R(-56)), "XYZ"); camera((0, -46, 5), (0, 0, 0), 100)
+    r.rotation_euler = Euler((R(75), 0, R(-52)), "XYZ"); camera((0, -46, 5), (0, 0, -.2), 98)
     solido("fim", bloco(400, 400, 1, 1, .1), _novo("fim", Base_Color=(0, 0, 0, 1), Emission_Color=hexa("#12151a"), Emission_Strength=1.0)[0], 1, (0, 60, 0), (R(90), 0, 0)); salva("aberto.jpg")
 
 

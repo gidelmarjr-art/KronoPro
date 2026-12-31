@@ -36,10 +36,13 @@ Os relógios são modelados e fotografados por código, na pasta `estudio/`:
 ```
 python -m venv .venv
 .venv/Scripts/pip install bpy numpy pillow
-.venv/Scripts/python exportar.py              # arquivos 3D do site
+.venv/Scripts/python mapas.py                  # superfícies do miolo; aceita nomes: placa pecas bateria chassi bobina fundo ladrilhos aro
+.venv/Scripts/python exportar.py              # arquivos 3D do site; "aberto" refaz só o relógio desmontado
 .venv/Scripts/python fotografar.py hero dia   # fotos; grupos: hero, dia, produto, recurso, detalhe, faixa, aberto
 .venv/Scripts/python fotografar.py dia esc=.4 # prova rápida, sai em estudio/provas
 ```
+
+As peças de dentro ficam em `miolo.py` (forma, em milímetros) e `mapas.py` (cor, relevo e brilho). As duas usam a mesma planta da placa: se mudar um componente de lugar, rode `exportar.py aberto` e depois `mapas.py placa`, nessa ordem, porque a sombra entre os componentes sai do primeiro e entra na imagem do segundo.
 
 ## Publicar
 
