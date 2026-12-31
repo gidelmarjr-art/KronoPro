@@ -1,0 +1,60 @@
+"use client";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import type { Pulseira, Slug } from "@/lib/catalogo/catalogo";
+
+export type Item = { modelo: Slug; cor: string; pulseira: Pulseira; quantidade: number };
+export type Painel = "menu" | "carrinho" | "agendar" | "medir" | null;
+export type Precos = { modelos: Record<string, number>; pulseiras: Record<string, number> } | null;
+
+type Ctx = {
+  itens: Item[]; total: number | null; pronto: boolean;
+  preco: (m: string, l: string) => number | null;
+  por: (i: Item) => void; mudar: (i: number, q: number) => void; esvaziar: () => void;
+  painel: Painel; abrir: (p: Painel) => void;
+  pulso: number | null; medir: (mm: number) => void;
+  modeloProva: Slug | null; provar: (m: Slug | null) => void;
+};
+const C = createContext<Ctx>(null as unknown as Ctx);
+export const useLoja = () => useContext(C);
+const CHAVE = "kronopro:carrinho:1", CHAVE_PULSO = "kronopro:pulso:1";
+
+export function Loja({ precos, children }: { precos: Precos; children: ReactNode }) {
+  const [itens, set] = useState<Item[]>([]);
+  const [pronto, setPronto] = useState(false);
+  const [painel, abrir] = useState<Painel>(null);
+  const [pulso, setPulso] = useState<number | null>(null); // milímetros; só fica neste aparelho
+  const [modeloProva, setModelo] = useState<Slug | null>(null);
+
+  useEffect(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem(CHAVE) ?? "[]") as Item[];
+      set(v.filter((i) => precos?.modelos[i.modelo] !== undefined && precos.pulseiras[i.pulseira] !== undefined && i.quantidade > 0).slice(0, 10));
+    } catch {}
+    try { const p = Number(localStorage.getItem(CHAVE_PULSO)); if (p >= 130 && p <= 210) setPulso(p); } catch {}
+    setPronto(true);
+  }, [precos]);
+  useEffect(() => { if (pronto) try { localStorage.setItem(CHAVE, JSON.stringify(itens)); } catch {} }, [itens, pronto]);
+
+  const preco = useCallback((m: string, l: string) => {
+    const a = precos?.modelos[m], b = precos?.pulseiras[l];
+    return a === undefined || b === undefined ? null : a + b;
+  }, [precos]);
+
+  const v = useMemo<Ctx>(() => ({
+    itens, pronto, preco, painel, abrir, modeloProva, pulso,
+    medir: (mm) => { setPulso(mm); try { localStorage.setItem(CHAVE_PULSO, String(mm)); } catch {} },
+    total: itens.reduce<number | null>((s, i) => { const p = preco(i.modelo, i.pulseira); return s === null || p === null ? null : s + p * i.quantidade; }, 0),
+    por: (n) => {
+      set((a) => {
+        const k = a.findIndex((i) => i.modelo === n.modelo && i.cor === n.cor && i.pulseira === n.pulseira);
+        if (k >= 0) return a.map((i, j) => (j === k ? { ...i, quantidade: Math.min(5, i.quantidade + n.quantidade) } : i));
+        return [...a, n].slice(-10);
+      });
+      abrir("carrinho");
+    },
+    mudar: (k, q) => set((a) => (q < 1 ? a.filter((_, j) => j !== k) : a.map((i, j) => (j === k ? { ...i, quantidade: Math.min(5, q) } : i)))),
+    esvaziar: () => set([]),
+    provar: (m) => { setModelo(m); abrir("agendar"); },
+  }), [itens, pronto, preco, painel, modeloProva, pulso]);
+  return <C.Provider value={v}>{children}</C.Provider>;
+}

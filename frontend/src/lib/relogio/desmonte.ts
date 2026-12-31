@@ -1,0 +1,173 @@
+import * as T from "three";
+import { agora, aro, desenha, type Aro, type Tela } from "./telas";
+import { aroDeLuz, carregador, estudio, mapa, material, mola, tecidos, type Mola } from "./pecas3d";
+
+/**
+ * O Kairo que se desmonta com a rolagem. Cada ato diz onde está cada peça (milímetros sobre o eixo do relógio),
+ * de onde a câmera olha e o que a tela e o aro mostram; entre dois atos, tudo é interpolado.
+ */
+export type Peca = "cristal" | "aro" | "luz" | "tela" | "chip" | "placa" | "bateria" | "motor" | "som" | "bobina" | "coroa" | "caixa" | "sensores" | "fundo" | "pulseiras";
+type Grupo = Exclude<Peca, "pulseiras"> | "vedacao" | "parafusos" | "chassi" | "botao" | "pulseiraA" | "pulseiraB";
+type Ato = { z: Partial<Record<Grupo, number>>; pul: number; coroa?: number; giro: [number, number, number]; alto: [number, number, number]; olha: number; larg: number; tela: Tela; aro: Aro };
+
+const LONGE = 150;
+/** Peças de cima, na ordem em que saem. Do ponto em que a etapa passa por elas, vão embora do quadro. */
+const ABERTO: Record<Grupo, number> = { cristal: 48, aro: 39, luz: 32, tela: 23, vedacao: 16, parafusos: 12, chip: 9.5, placa: 4, bateria: -6, motor: -6, som: -6, chassi: -15, bobina: -23, caixa: -34, coroa: -34, botao: -34, sensores: -46, fundo: -56, pulseiraA: -34, pulseiraB: -34 };
+const fora = (...g: Grupo[]) => Object.fromEntries(g.map((x, i) => [x, LONGE - i * 9])) as Partial<Record<Grupo, number>>;
+
+export const ATOS: Ato[] = [
+  { z: {}, pul: 0, giro: [-.26, .52, -.1], alto: [-.62, .3, -.12], olha: 0, larg: 104, tela: "mostrador", aro: "segundos" },
+  { z: { cristal: 27, aro: 13 }, pul: 17, coroa: 0, giro: [-.34, .74, -.08], alto: [-.95, .22, -.1], olha: 9, larg: 88, tela: "mostrador", aro: "segundos" },
+  { z: { ...fora("cristal", "aro"), luz: 15 }, pul: LONGE, giro: [-.42, .5, .1], alto: [-.86, .2, .1], olha: 9, larg: 62, tela: "escuta", aro: "escuta" },
+  { z: { ...fora("cristal", "aro", "luz"), tela: 17 }, pul: LONGE, giro: [-.3, .72, -.04], alto: [-.92, -.16, -.06], olha: 9, larg: 60, tela: "ponteiros", aro: "segundos" },
+  { z: { ...fora("cristal", "aro", "luz", "tela", "vedacao", "parafusos"), chip: 13, placa: 6 }, pul: LONGE, giro: [-.72, .42, .22], alto: [-.86, .12, .2], olha: 8, larg: 42, tela: "ponteiros", aro: "apagado" },
+  { z: { ...fora("cristal", "aro", "luz", "tela", "vedacao", "parafusos", "chip", "placa"), bateria: 17, motor: 7, som: 7 }, pul: LONGE, giro: [-.62, .56, -.12], alto: [-.9, .16, -.1], olha: 9, larg: 56, tela: "carga", aro: "apagado" },
+  { z: { bobina: -9, sensores: -20, fundo: -33 }, pul: LONGE, giro: [-.3, 3.14 + .72, .08], alto: [-.95, 3.14 + .22, .1], olha: -14, larg: 74, tela: "pulso", aro: "todos" },
+  { z: ABERTO, pul: 18, coroa: 9, giro: [-.3, 6.28 - .98, -.05], alto: [-1.08, 6.28 + .1, -.12], olha: -4, larg: 162, tela: "mostrador", aro: "segundos" },
+  { z: {}, pul: 0, giro: [-.2, 6.28 - .36, .06], alto: [-.5, 6.28 - .26, .06], olha: 0, larg: 104, tela: "mostrador", aro: "segundos" },
+];
+export const TUDO = 7;
+
+/** Peça escolhida na vista aberta: quantos milímetros cabem no palco quando ela vem à frente, e se vira de costas. */
+const PERTO: Record<Peca, { larg: number; vira?: number; de?: Grupo[] }> = {
+  cristal: { larg: 92 }, aro: { larg: 92 }, luz: { larg: 88 }, tela: { larg: 86 }, chip: { larg: 46 }, placa: { larg: 84 }, bateria: { larg: 80 }, motor: { larg: 52 }, som: { larg: 52 },
+  bobina: { larg: 80, vira: 1 }, coroa: { larg: 56 }, caixa: { larg: 114, de: ["caixa", "botao"] }, sensores: { larg: 70, vira: 1 }, fundo: { larg: 88, vira: 1 }, pulseiras: { larg: 268, de: ["pulseiraA", "pulseiraB"] },
+};
+
+export type Desmonte = { progresso: (u: number) => void; abre: (v: number) => void; escolhe: (p: Peca | null) => void; medir: () => void; visivel: (v: boolean) => void; destruir: () => void };
+type Op = { calmo: boolean; fonte: string; aoEscolher: (p: Peca | null) => void };
+
+const suave = (t: number) => t * t * t * (t * (t * 6 - 15) + 10), mix = (a: number, b: number, t: number) => a + (b - a) * t;
+
+export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<Desmonte> {
+  const rend = new T.WebGLRenderer({ canvas: tela, alpha: true, antialias: true, powerPreference: "high-performance" });
+  rend.toneMapping = T.NeutralToneMapping; rend.toneMappingExposure = 1.06; rend.setClearColor(0, 0);
+  const cena = new T.Scene(), cam = new T.PerspectiveCamera(15, 1.6, 10, 3000); cena.environment = estudio(rend, true);
+  const chave = new T.DirectionalLight("#fffaf4", 1.5); chave.position.set(-60, 90, 120); const contra = new T.DirectionalLight("#dbe6f7", 1); contra.position.set(80, 40, -120); cena.add(chave, contra);
+  const giro = new T.Group(), corpo = new T.Group(); giro.add(corpo); cena.add(giro);
+
+  /* ---- tela viva ---- */
+  const lona = document.createElement("canvas"); lona.width = lona.height = 768; const g2 = lona.getContext("2d")!;
+  const imagem = new T.CanvasTexture(lona); imagem.colorSpace = T.SRGBColorSpace; imagem.anisotropy = 8;
+  const luz = aroDeLuz();
+
+  const pasta = "/modelos/tex/";
+  const [placa, chip, bateria, fundo, aberto, pulseira] = await Promise.all([mapa(pasta + "placa.webp"), mapa(pasta + "chip.webp"), mapa(pasta + "bateria.webp"), mapa(pasta + "fundo-cor.webp"), carregador.loadAsync("/modelos/kairo-aberto.glb"), carregador.loadAsync("/modelos/kairo-silicone.glb")]);
+  const panos = tecidos(), extra = { mapas: { placa, chip, bateria, fundo, ...panos }, tela: imagem, luz: luz.material };
+
+  /* ---- cada peça ganha seu grupo ---- */
+  const grupos = new Map<Grupo, T.Group>(), centros = new Map<Grupo, T.Vector3>(), feitos = new Map<string, T.Material>(), alvosRaio: T.Mesh[] = [];
+  const pega = (n: string) => { let m = feitos.get(n); if (!m) feitos.set(n, (m = material(n, "titanio", extra))); return m; };
+  for (const cenario of [aberto.scene, pulseira.scene]) {
+    const pecas: T.Mesh[] = []; cenario.traverse((o) => { if ((o as T.Mesh).isMesh) pecas.push(o as T.Mesh); });
+    for (const m of pecas) {
+      const [parte, mat] = (m.name || m.parent?.name || "").split("__"), nome = parte.split("_")[0] as Grupo;
+      let g = grupos.get(nome); if (!g) { g = new T.Group(); g.name = nome; grupos.set(nome, g); corpo.add(g); }
+      m.material = pega(mat.replace(/_?\d+$/, "")); if (mat.startsWith("safira") && nome === "cristal") m.renderOrder = 4; else if (mat.startsWith("safira")) m.renderOrder = 2;
+      m.userData.g = nome; g.add(m); alvosRaio.push(m);
+    }
+  }
+  corpo.updateMatrixWorld(true);
+  grupos.forEach((g, n) => { const c = new T.Box3().setFromObject(g).getCenter(new T.Vector3()); centros.set(n, c); });
+
+  /* ---- estado ---- */
+  let u = 0, alvoU = 0, aberturaTeaser = 1, vivo = true, vis = true, largura = 1, altura = 1, w0 = 0, h0 = 0, sujo = true, desenhada = "", ultimo = 0;
+  let escolhida: Peca | null = null; const focos = new Map<Peca, Mola>(); (Object.keys(PERTO) as Peca[]).forEach((p) => focos.set(p, { x: 0, v: 0 }));
+  const livreY: Mola = { x: 0, v: 0 }, livreX: Mola = { x: 0, v: 0 }, olharX: Mola = { x: 0, v: 0 }, olharY: Mola = { x: 0, v: 0 }; let aY = 0, aX = 0, oX = 0, oY = 0, arrasto = false, bY = 0, bX = 0, px = 0, py = 0, andou = 0;
+  const de = (p: Peca) => PERTO[p].de ?? [p as Grupo];
+  const frente = new T.Vector3(), v1 = new T.Vector3(), eixoPulso = new T.Vector3(0, 0, -20), qBase = new T.Quaternion(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), e1 = new T.Euler();
+  const veu = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.MeshBasicMaterial({ color: "#12151a", transparent: true, depthWrite: false, toneMapped: false })); veu.renderOrder = 5; veu.visible = false; cena.add(veu);
+
+  function medir() {
+    const dono = tela.parentElement!, w = dono.clientWidth, h = dono.clientHeight; if (!w || !h) return;
+    const k = Math.min(devicePixelRatio, 1.75) * (aberturaTeaser > .02 ? .5 : 1);
+    if (w === w0 && h === h0 && Math.abs(rend.getPixelRatio() - k) < .01) return;
+    w0 = w; h0 = h; largura = w; altura = h; rend.setPixelRatio(k); rend.setSize(w, h, false); cam.aspect = w / h; sujo = true;
+  }
+
+  function posa(t: number) {
+    const emPe = largura / altura < 1, c = Math.min(ATOS.length - 1, Math.max(0, u)), i = Math.min(ATOS.length - 2, Math.floor(c)), f = suave(Math.min(1, Math.max(0, (c - i - .2) / .6)));
+    const A = ATOS[i], B = ATOS[i + 1], za = (a: Ato, g: Grupo) => a.z[g] ?? 0;
+    const foco = Math.max(0, ...[...focos.values()].map((m) => m.x)), tease = aberturaTeaser * (.5 + .5 * Math.sin(t * .55 - 1.4)) ** 1.4;
+
+    const ra = emPe ? A.alto : A.giro, rb = emPe ? B.alto : B.giro, voo = op.calmo ? 0 : 1;
+    const rx = mix(ra[0], rb[0], f) + livreX.x + olharY.x * .08 + Math.sin(t * .5) * .012 * voo, ry = mix(ra[1], rb[1], f) + livreY.x + olharX.x * .14 + Math.sin(t * .37) * .03 * voo + tease * .22, rz = mix(ra[2], rb[2], f);
+    giro.rotation.set(rx, ry, rz);
+
+    // câmera: enquadra `larg` milímetros na largura útil do palco e centra no ponto `olha` do eixo
+    const olha = new T.Vector3(0, 0, mix(A.olha, B.olha, f)).applyEuler(giro.rotation), eTudo = Math.max(0, 1 - Math.abs(c - TUDO) * 2.2), larg = mix(A.larg, B.larg, f) * (1 + tease * .5) * mix(1, .74, aberturaTeaser) * (emPe ? mix(1, .52, eTudo) : 1);
+    const meia = emPe ? Math.min(largura * .5, altura * .27) : Math.min(largura * .29, altura * .5), tan = Math.tan((cam.fov * Math.PI) / 360), dist = ((larg / 2) / (meia * (emPe ? mix(1, .86, eTudo) : mix(1, 1.5, eTudo)) / (altura / 2))) / tan;
+    cam.position.set(olha.x, olha.y, olha.z + dist); cam.lookAt(olha); cam.near = Math.max(10, dist * .45); cam.far = dist + 600;
+    // o relógio mora à direita do texto; em pé, acima dele
+    const aqui = aberturaTeaser, dx = emPe ? 0 : mix(.2, .0, Math.max(eTudo, aqui)), dy = emPe ? mix(mix(-.13, -.04, eTudo), .21, aqui) : mix(0, -.015, eTudo);
+    cam.setViewOffset(largura, altura, -dx * largura, -dy * altura, largura, altura); cam.updateProjectionMatrix();
+
+    // a peça escolhida sai da fila, vem para a frente de tudo, cresce e vira de frente; um véu escurece as outras
+    const perto = dist * .36; frente.set(olha.x, olha.y, olha.z + perto).applyQuaternion(qBase.setFromEuler(giro.rotation).invert());
+    veu.position.set(olha.x, olha.y, olha.z + Math.min(95, perto * .7)); veu.visible = foco > .002; (veu.material as T.MeshBasicMaterial).opacity = .88 * foco;
+    grupos.forEach((g, n) => {
+      const z = mix(za(A, n), za(B, n), f) + tease * ABERTO[n] * .62; let y = 0, x = 0;
+      const pul = mix(A.pul, B.pul, f) + tease * 16; if (n === "pulseiraA") y = pul; if (n === "pulseiraB") y = -pul;
+      if (n === "coroa") x = mix(A.coroa ?? 0, B.coroa ?? 0, f) + tease * 5;
+      g.position.set(x, y, z); g.quaternion.identity(); g.scale.setScalar(1);
+      for (const [p, m] of focos) if (m.x > .001 && de(p).includes(n)) {
+        const meio = p === "pulseiras" ? eixoPulso : centros.get(p as Grupo)!, k = mix(1, (larg / PERTO[p].larg) * (1 - perto / dist) * (emPe ? 1.75 : 1), m.x);
+        q1.setFromEuler(e1.set(-.42 + livreX.x, (PERTO[p].vira ? Math.PI : 0) + .42 + livreY.x, 0)).premultiply(qBase); q2.identity().slerp(q1, m.x);
+        g.position.add(meio).lerp(frente, m.x).sub(v1.copy(meio).multiplyScalar(k).applyQuaternion(q2)); if (p === "pulseiras") g.position.add(v1.set(0, y * k * m.x, 0).applyQuaternion(q2)); g.quaternion.copy(q2); g.scale.setScalar(k);
+      }
+      g.visible = Math.abs(z) < LONGE - 45 && Math.abs(y) < LONGE - 10;
+    });
+
+    /* tela e aro do ato mais próximo */
+    const P = ATOS[Math.round(c)], h = agora(), nome = escolhida === "luz" ? "escuta" : P.tela, chave = nome === "escuta" || nome === "pulso" ? String(t) : `${nome}${h.h}${h.m}${nome === "ponteiros" ? Math.floor(h.s * 8) : ""}`;
+    if (chave !== desenhada) { desenhada = chave; desenha(g2, 768, nome, { ...h, s: nome === "escuta" || nome === "pulso" ? t : h.s }, op.fonte); imagem.needsUpdate = true; }
+    const padrao = escolhida === "luz" ? "escuta" : P.aro; aro(padrao, padrao === "escuta" ? { ...h, s: t % 60 } : h, luz.valores); luz.atualiza();
+    return foco;
+  }
+
+  let id = 0, antes = 0, mouse: [number, number] | null = null, olhado = 0;
+  const laco = (ms: number) => {
+    if (!vivo) return; id = requestAnimationFrame(laco); if (!vis) { antes = ms; return; }
+    // o raio testa todos os triângulos: o cursor é conferido no máximo oito vezes por segundo, nunca a cada movimento
+    if (mouse && !arrasto && ms - olhado > 125) { tela.style.cursor = naVista() && acha(...mouse) ? "pointer" : "grab"; mouse = null; olhado = ms; }
+    const dt = Math.min(.05, (ms - antes) / 1000 || .016);
+    const parado = Math.abs(alvoU - u) < .0004 && !arrasto && Math.abs(aY - livreY.x) + Math.abs(aX - livreX.x) + Math.abs(oX - olharX.x) + Math.abs(oY - olharY.x) < .002 && [...focos].every(([p, m]) => Math.abs((p === escolhida ? 1 : 0) - m.x) < .001);
+    if (parado && !sujo && ms - ultimo < (op.calmo ? 1000 : 30)) return; // em repouso, só a deriva lenta e o segundo que passa
+    antes = ms; ultimo = ms; sujo = false;
+    u += (alvoU - u) * (1 - Math.exp(-dt * (op.calmo ? 60 : 9)));
+    mola(livreY, aY, arrasto ? 24 : 7, dt); mola(livreX, aX, arrasto ? 24 : 7, dt); mola(olharX, oX, 5, dt); mola(olharY, oY, 5, dt);
+    focos.forEach((m, p) => { mola(m, p === escolhida ? 1 : 0, p === escolhida ? 5.2 : 7, dt); if (m.x < .0005 && p !== escolhida) { m.x = 0; m.v = 0; } });
+    posa(ms / 1000); rend.render(cena, cam);
+  };
+
+  /* ---- ponteiro: arrasta para girar, toca para escolher ---- */
+  const corte = new AbortController(), o = { signal: corte.signal }, raio = new T.Raycaster(), ponto = new T.Vector2();
+  const naVista = () => Math.abs(u - TUDO) < .45;
+  const acha = (x: number, y: number): Peca | null => {
+    const b = tela.getBoundingClientRect(); ponto.set(((x - b.x) / b.width) * 2 - 1, -((y - b.y) / b.height) * 2 + 1); raio.setFromCamera(ponto, cam);
+    const h = raio.intersectObjects(alvosRaio.filter((m) => m.parent?.visible), false)[0]; if (!h) return null; const n = h.object.userData.g as Grupo;
+    return n === "pulseiraA" || n === "pulseiraB" ? "pulseiras" : n === "botao" || n === "chassi" ? "caixa" : n === "vedacao" ? "aro" : n === "parafusos" ? "placa" : n;
+  };
+  tela.addEventListener("pointerdown", (e) => { arrasto = true; andou = 0; px = e.clientX; py = e.clientY; bY = aY; bX = aX; if (e.pointerType === "mouse") tela.setPointerCapture(e.pointerId); }, o);
+  tela.addEventListener("pointermove", (e) => {
+    if (arrasto) { const dx = e.clientX - px, dy = e.clientY - py; andou = Math.max(andou, Math.hypot(dx, dy)); aY = bY + dx * .007; aX = e.pointerType === "mouse" ? Math.max(-.7, Math.min(.9, bX + dy * .005)) : 0; }
+    else if (e.pointerType === "mouse") { const b = tela.getBoundingClientRect(); oX = (e.clientX - b.x) / b.width - .5; oY = (e.clientY - b.y) / b.height - .5; mouse = [e.clientX, e.clientY]; }
+  }, o);
+  const solta = (e: PointerEvent) => { if (!arrasto) return; arrasto = false; if (andou < 7 && e.type === "pointerup" && naVista()) { const p = acha(e.clientX, e.clientY); op.aoEscolher(p === escolhida ? null : p); } if (!escolhida) { aY = 0; aX = 0; } else { aY = Math.max(-1.2, Math.min(1.2, aY)); } };
+  tela.addEventListener("pointerup", solta, o); tela.addEventListener("pointercancel", solta, o);
+  tela.addEventListener("pointerleave", () => { oX = oY = 0; mouse = null; }, o);
+
+  medir(); posa(0); await rend.compileAsync(cena, cam);
+  // força o envio de texturas e malhas agora, e não no meio da rolagem
+  grupos.forEach((g) => { g.visible = true; }); rend.render(cena, cam); id = requestAnimationFrame(laco);
+  return {
+    progresso(v) { alvoU = v; if (op.calmo) u = v; },
+    abre(v) { const antes_ = aberturaTeaser > .02; aberturaTeaser = v; if (antes_ !== v > .02) medir(); sujo = true; },
+    escolhe(p) { if (p !== escolhida) { aY = 0; aX = 0; } escolhida = p; sujo = true; const v = grupos.get("cristal"); v?.children.forEach((m) => { m.renderOrder = p === "cristal" ? 6 : 4; }); },
+    medir, visivel(v) { vis = v; sujo = true; },
+    destruir() {
+      vivo = false; cancelAnimationFrame(id); corte.abort(); feitos.forEach((m) => m.dispose()); luz.solta(); [placa, chip, bateria, fundo, imagem, panos.trama, panos.couro].forEach((t) => t.dispose());
+      alvosRaio.forEach((m) => m.geometry.dispose()); cena.environment?.dispose(); rend.dispose(); rend.forceContextLoss();
+    },
+  };
+}

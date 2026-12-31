@@ -1,0 +1,7 @@
+{
+  "titanio": { "nome": "Titânio natural", "hex": "#a8a298", "rug": 0.34, "silicone": ["Laranja sinal", "#f04a1a"], "couro": ["Couro conhaque", "#8a4e2a"], "trama": ["Trama areia", "#b9b0a0"] },
+  "grafite": { "nome": "Grafite", "hex": "#33363a", "rug": 0.38, "silicone": ["Preto", "#17191c"], "couro": ["Couro preto", "#1d1b1a"], "trama": ["Trama carvão", "#3b3f45"] },
+  "aco": { "nome": "Aço polido", "hex": "#d3d7da", "rug": 0.13, "silicone": ["Gelo", "#dfe4e6"], "couro": ["Couro castanho", "#5a3423"], "trama": ["Trama azul-gelo", "#8fa7b8"] },
+  "noite": { "nome": "Azul noite", "hex": "#27385a", "rug": 0.32, "silicone": ["Azul noite", "#1b2b4a"], "couro": ["Couro azul", "#24304a"], "trama": ["Trama índigo", "#30466f"] },
+  "champanhe": { "nome": "Champanhe", "hex": "#cdb592", "rug": 0.24, "silicone": ["Argila", "#b98d76"], "couro": ["Couro tabaco", "#6f452c"], "trama": ["Trama linho", "#cfc3ae"] }
+}

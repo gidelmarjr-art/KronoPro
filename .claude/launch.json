@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "kronopro", "runtimeExecutable": "npm", "runtimeArgs": ["run", "dev", "--", "-p", "3027"], "port": 3027 },
+    { "name": "kronopro-producao", "runtimeExecutable": "npm", "runtimeArgs": ["run", "start", "--", "-p", "3028"], "port": 3028 }
+  ]
+}

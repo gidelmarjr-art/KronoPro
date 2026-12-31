@@ -1,0 +1,50 @@
+{
+ "kairo": {
+  "largura": 43.0,
+  "altura": 43.0,
+  "espessura": 10.1,
+  "pulseira": 22,
+  "ponta": 51.0,
+  "forma": 2.0
+ },
+ "alba": {
+  "largura": 38.0,
+  "altura": 38.0,
+  "espessura": 8.5,
+  "pulseira": 20,
+  "ponta": 46.0,
+  "forma": 2.0
+ },
+ "vesper": {
+  "largura": 40.0,
+  "altura": 40.0,
+  "espessura": 9.6,
+  "pulseira": 22,
+  "ponta": 48.0,
+  "forma": 3.1
+ },
+ "norte": {
+  "largura": 36.0,
+  "altura": 43.0,
+  "espessura": 9.3,
+  "pulseira": 22,
+  "ponta": 51.0,
+  "forma": 4.6
+ },
+ "cume": {
+  "largura": 47.0,
+  "altura": 47.0,
+  "espessura": 11.9,
+  "pulseira": 24,
+  "ponta": 55.0,
+  "forma": 2.0
+ },
+ "mare": {
+  "largura": 44.0,
+  "altura": 44.0,
+  "espessura": 11.1,
+  "pulseira": 22,
+  "ponta": 52.0,
+  "forma": 2.0
+ }
+}

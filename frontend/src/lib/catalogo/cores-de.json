@@ -1,0 +1,8 @@
+{
+  "kairo": [["titanio", "silicone", "mostrador"], ["grafite", "trama", "mostrador"], ["noite", "couro", "ponteiros"]],
+  "alba": [["champanhe", "couro", "ponteiros"], ["aco", "metal", "ponteiros"], ["titanio", "trama", "mostrador"]],
+  "vesper": [["noite", "trama", "mostrador"], ["aco", "silicone", "pulso"], ["champanhe", "couro", "mostrador"]],
+  "norte": [["aco", "metal", "mostrador"], ["grafite", "couro", "aviso"], ["champanhe", "silicone", "mostrador"]],
+  "cume": [["grafite", "trama", "corrida"], ["titanio", "silicone", "mostrador"], ["noite", "silicone", "ponteiros"]],
+  "mare": [["aco", "silicone", "ponteiros"], ["noite", "metal", "mostrador"], ["grafite", "silicone", "mostrador"]]
+}
