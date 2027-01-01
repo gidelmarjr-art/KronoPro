@@ -10,10 +10,14 @@ As páginas do KronoPro, o painel da equipe e tudo o que aparece na tela. Volte 
 | `/por-dentro` | O Kairo se desmonta com a rolagem, peça por peça; depois vêm a mesa, a oficina e a escolha do modelo |
 | `/colecao` | Os seis relógios |
 | `/modelo/[slug]` | Um modelo: configurador, medidas e ficha. Os nomes são `kairo`, `alba`, `vesper`, `norte`, `cume` e `mare` |
-| `/pedido` | Fechamento do pedido e o código de acompanhamento |
+| `/pedido` | Primeiro passo da compra: itens, tamanho da pulseira, CEP e cupom |
+| `/pedido/entrega` | Segundo passo: quem recebe, endereço, dia e tipo de entrega |
+| `/pedido/pagamento` | Terceiro passo: Pix, cartão ou na entrega |
+| `/pedido/[codigo]` | O pedido feito: Pix, caminho até a entrega, endereço e cancelamento |
 | `/protocolo` | Consulta do andamento de um pedido ou de uma visita |
 | `/privacidade` | O que o site guarda e por quê |
 | `/painel` | Agenda, pedidos e registro de atividade, só para a equipe |
+| `/painel/pedidos/[id]` | A ficha de um pedido, com endereço, CPF e contas |
 | `/painel/entrar` | Entrada da equipe |
 
 Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem por cima de qualquer página.
@@ -29,13 +33,24 @@ Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem
 | `src/components/inicio/` | As seções da página inicial, uma por arquivo |
 | `src/components/dentro/` | O desmonte, a mesa de peças, a oficina e o fecho da página |
 | `src/components/modelo/` | Configurador, medidas e a vitrine da coleção |
-| `src/components/compra/` | Carrinho, fechamento e medida do pulso |
+| `src/components/compra/` | Carrinho, os três passos da compra, a página do pedido e a medida do pulso |
 | `src/components/agenda/` | Agendamento e consulta do protocolo |
 | `src/components/painel/` | Entrada e botões do painel |
 | `src/components/base/` | Peças usadas em todo o site: rolagem, painel lateral, fotos, links e o logotipo com ponteiros |
 | `src/lib/catalogo/` | Modelos, cores, medidas e contornos |
+| `src/lib/compra/` | Máscaras dos campos, cartão de teste, cotação da entrega, QR code e o que fica guardado entre os passos |
 | `src/lib/relogio/` | Textos das quinze peças, cena do desmonte e as telas do relógio, desenhadas ao vivo |
 | `src/lib/visor3d/` | O motor 3D do configurador |
+
+## Como a compra funciona
+
+- **Uma regra, dois lugares:** o formulário e o servidor usam o mesmo arquivo para conferir CPF, celular, CEP e endereço. O aviso na tela e a recusa da API nunca discordam.
+- **Passos que se protegem:** quem abre o pagamento sem ter preenchido a entrega volta para o que falta, com um aviso.
+- **Chave por tentativa:** se a resposta se perde no caminho, tentar de novo usa a mesma chave, e o pedido não sai duas vezes.
+- **CEP que não existe:** a busca avisa embaixo do campo. Se a busca estiver fora do ar, a pessoa escreve o endereço à mão.
+- **Página do pedido:** pergunta a situação ao servidor a cada quatro segundos enquanto espera o Pix, e a cada vinte depois. Com a aba escondida, ela para.
+- **QR code sem serviço de fora:** o desenho é feito no próprio navegador.
+- **Loja de demonstração:** um aviso pede para não usar dados reais, e um botão preenche tudo com dados inventados. Só cartões de teste passam.
 
 ## Como as animações funcionam
 
@@ -52,9 +67,11 @@ Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem
 | O quê | Para quê |
 | --- | --- |
 | Itens do carrinho | Continuar a compra em outra visita. Guarda o que foi escolhido, nunca o preço |
+| Dados de quem recebe, endereços e recado | Não perder o que foi escrito entre um passo e outro. Somem ao fechar a aba, a não ser que a pessoa marque para guardar |
+| Códigos dos pedidos feitos ali, com a chave de cada um | Abrir o pedido sem pedir o e-mail. Seguem a mesma regra da linha de cima |
 | Volta do pulso, em milímetros | Já abrir com o tamanho certo. A medida fica no aparelho: o pedido leva só o tamanho da pulseira |
 
-A equipe tem também o cookie da sessão do painel, que os scripts da página não conseguem ler. Não há cookies de anúncio nem de medição.
+O CPF e o cartão nunca são guardados. A equipe tem também o cookie da sessão do painel, que os scripts da página não conseguem ler. Não há cookies de anúncio nem de medição.
 
 ## De onde vêm as fotos
 

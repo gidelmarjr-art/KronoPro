@@ -1,49 +1,65 @@
-import { NextResponse } from "next/server";
-import { pool, transacao } from "../banco/conexao";
-import { esquemaPedido, primeiroErro } from "../seguranca/esquemas";
-import { auditar, Falha, ipHash, lerJson, limitar, novoProtocolo, rota } from "../seguranca/seguranca";
+import { after, NextResponse } from "next/server";
+import { z } from "zod";
+import { CODIGO_PEDIDO, esquemaPedido, primeiroErro } from "../seguranca/esquemas";
+import { auditar, confere, Falha, ipHash, lerJson, limitar, limiteDeErros, rota } from "../seguranca/seguranca";
+import { assinarAviso } from "../servicos/meio-pagamento";
+import { cancelarPeloCliente, chaveDoPedido, combina, fechar, limpar, outroPix, pixAberto, ver } from "../servicos/pedidos";
+import { esquecerPrecos } from "../servicos/precos";
+import { receber } from "./pagamentos";
 
-export const POST = rota(async (req) => {
-  await limitar(req, "pedir", 8, 600);
-  const v = esquemaPedido.safeParse(await lerJson(req));
+// quem testa cartão roubado tenta muitos em sequência
+const CARTOES = limiteDeErros("cartoes", 6, 900, "Muitos cartões recusados. Espere 15 minutos ou pague com Pix.");
+const CHUTES = limiteDeErros("chutes", 15, 600, "Muitas tentativas. Espere alguns minutos e tente de novo.");
+
+export const criar = rota(async (req) => {
+  await limitar(req, "pedir", 20, 600);
+  const v = esquemaPedido.safeParse(await lerJson(req, 16_384));
   if (!v.success) {
-    await auditar("pedido_invalido", req, { campo: String(v.error.issues[0]?.path[0] ?? "") });
-    throw new Falha(400, primeiroErro(v.error).erro, { campo: primeiroErro(v.error).campo });
+    const { campo, erro } = primeiroErro(v.error);
+    await auditar("pedido_invalido", req, { campo });
+    throw new Falha(400, erro, { campo, motivo: "dados" });
   }
-  const d = v.data;
+  const cartao = v.data.pagamento.tipo === "cartao";
+  if (cartao) await CARTOES.conferir(req);
   try {
-    const r = await transacao(async (c) => {
-      // Preço sempre do banco: o navegador manda só o que foi escolhido, nunca valores.
-      const [ms, ps] = [
-        await c.query("SELECT id, slug, cores, preco_base_centavos FROM modelos WHERE ativo AND slug = ANY($1)", [d.itens.map((i) => i.modelo)]),
-        await c.query("SELECT slug, acrescimo_centavos FROM pulseiras WHERE slug = ANY($1)", [d.itens.map((i) => i.pulseira)]),
-      ];
-      const itens = d.itens.map((i) => {
-        const m = ms.rows.find((x) => x.slug === i.modelo), p = ps.rows.find((x) => x.slug === i.pulseira);
-        if (!m || !p || !m.cores.includes(i.cor)) throw new Falha(422, "Um dos itens não está mais disponível. Revise o carrinho.", { campo: "itens" });
-        return { ...i, id: m.id as number, unit: (m.preco_base_centavos + p.acrescimo_centavos) as number };
-      });
-      const total = itens.reduce((s, i) => s + i.unit * i.quantidade, 0);
-      const { rows } = await c.query(
-        `INSERT INTO pedidos (protocolo, chave_envio, cliente_nome, cliente_contato, cidade, pulso, total_centavos)
-         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id, protocolo, total_centavos, status`,
-        [novoProtocolo("P"), d.chave_envio, d.cliente_nome, d.cliente_contato, d.cidade, d.pulso, total],
-      );
-      for (const i of itens)
-        await c.query("INSERT INTO itens_pedido (pedido_id, modelo_id, cor, pulseira_slug, quantidade, preco_unitario_centavos) VALUES ($1,$2,$3,$4,$5,$6)",
-          [rows[0].id, i.id, i.cor, i.pulseira, i.quantidade, i.unit]);
-      await c.query("INSERT INTO audit_logs (acao, ip_hash, metadata_json) VALUES ('pedido_criado',$1,$2)", [ipHash(req), { id: rows[0].id, total }]);
-      return rows[0];
-    });
-    const { id: _, ...publico } = r;
-    return NextResponse.json(publico, { status: 201 });
+    const r = await fechar(v.data, ipHash(req));
+    after(() => limpar().catch((e) => console.error("limpeza falhou", e.message)));
+    return NextResponse.json(await ver(r.protocolo), { status: r.novo ? 201 : 200 });
   } catch (e) {
-    const x = e as { code?: string; constraint?: string };
-    if (x.code === "23505" && x.constraint?.includes("chave_envio")) {
-      // Mesmo envio repetido (clique duplo, reenvio da rede): devolve o pedido já criado.
-      const { rows } = await pool.query("SELECT protocolo, total_centavos, status FROM pedidos WHERE chave_envio=$1", [d.chave_envio]);
-      return NextResponse.json(rows[0], { status: 200 });
+    if (e instanceof Falha) {
+      if (e.status === 402 || cartao && e.status === 400) await CARTOES.contar(req);
+      if (e.extra.motivo === "preco" || e.extra.motivo === "itens") esquecerPrecos();
     }
     throw e;
   }
+});
+
+type Ctx = { params: Promise<{ id: string }> };
+/** Abre para quem tem a chave do pedido, que só o navegador de quem comprou guarda. O código sozinho não basta. */
+const doDono = (fazer?: (codigo: string, req: Request) => Promise<unknown>) => rota(async (req, { params }: Ctx) => {
+  const codigo = (await params).id.toUpperCase();
+  if (!CODIGO_PEDIDO.test(codigo) || !confere(chaveDoPedido(codigo), (req.headers.get("authorization") ?? "").replace(/^Bearer /, ""))) throw new Falha(401, "Abra o pedido pelo código e pelo e-mail da compra.");
+  await fazer?.(codigo, req);
+  return NextResponse.json(await ver(codigo));
+});
+export const abrir = doDono();
+export const pix = doDono(async (codigo, req) => { await limitar(req, "pix", 20, 600); await outroPix(codigo); });
+export const cancelar = doDono((codigo, req) => cancelarPeloCliente(codigo, ipHash(req)));
+/** Faz o papel do banco: monta o aviso assinado e entrega na mesma porta em que o de verdade chegaria. */
+export const simular = doDono(async (codigo) => {
+  const cobranca = await pixAberto(codigo);
+  if (!cobranca) throw new Falha(409, "Este pedido não espera mais um Pix.");
+  const corpo = JSON.stringify({ cobranca, situacao: "aprovada" });
+  await receber(corpo, assinarAviso(corpo));
+});
+
+/** Para quem perdeu o link. A recusa é a mesma para código errado e e-mail errado, para não contar quem comprou. */
+export const consultar = rota(async (req) => {
+  await CHUTES.conferir(req);
+  const v = z.strictObject({ codigo: z.string().max(20).transform((c) => c.trim().toUpperCase()), email: z.string().max(90).transform((e) => e.trim()) }).safeParse(await lerJson(req, 1024));
+  if (!v.success || !CODIGO_PEDIDO.test(v.data.codigo) || !(await combina(v.data.codigo, v.data.email))) {
+    await CHUTES.contar(req);
+    throw new Falha(404, "Não achamos um pedido com esse código e esse e-mail.");
+  }
+  return NextResponse.json(await ver(v.data.codigo));
 });

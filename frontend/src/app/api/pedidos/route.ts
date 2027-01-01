@@ -1,1 +1,1 @@
-export { POST } from "@backend/rotas/pedidos";
+export { criar as POST } from "@backend/rotas/pedidos";

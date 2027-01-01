@@ -8,16 +8,14 @@ import { CORES, PULSOS, reais } from "@/lib/catalogo/catalogo";
 import { TRANSICOES } from "@backend/seguranca/esquemas";
 import { temSessao } from "@backend/seguranca/seguranca";
 import { Acoes, Sair } from "@/components/painel/Acoes";
+import { curto, DINHEIRO, hora, NOME } from "@/components/painel/nomes";
 
 export const metadata: Metadata = { title: "Painel", robots: { index: false } };
-const NOME: Record<string, string> = { pendente: "Pendente", confirmado: "Confirmado", concluido: "Concluído", cancelado: "Cancelado", recebido: "Recebido", em_producao: "Em montagem", enviado: "Enviado", entregue: "Entregue" };
 const ACAO: Record<string, string> = {
   agendamento_criado: "Agendamento criado", agendamento_conflito: "Horário disputado, recusado", agendamento_invalido: "Agendamento com dados inválidos", agendamento_status: "Agendamento atualizado",
-  pedido_criado: "Pedido criado", pedido_invalido: "Pedido com dados inválidos", pedido_status: "Pedido atualizado", limite_excedido: "Limite de tentativas atingido",
+  pedido_criado: "Pedido criado", pedido_invalido: "Pedido com dados inválidos", pedido_status: "Pedido atualizado", pedido_pago: "Pagamento confirmado", cartao_recusado: "Cartão recusado", limite_excedido: "Limite de tentativas atingido",
   painel_entrou: "Entrada no painel", painel_senha_errada: "Senha errada no painel", painel_sem_sessao: "Acesso ao painel sem sessão", protocolo_inexistente: "Protocolo inexistente consultado",
 };
-const hora = (d: Date) => d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: FUSO });
-const curto = (d: Date) => d.toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: FUSO });
 const soma = (dia: string, n: number) => new Date(Date.parse(dia + "T12:00:00Z") + n * 864e5).toISOString().slice(0, 10);
 
 export default async function Painel({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -60,12 +58,13 @@ async function Pedidos() {
     <section>
       <h2>Últimos pedidos</h2>
       {rows.length === 0 ? <p className="nota">Nenhum pedido ainda.</p> : (
-        <table><thead><tr><th>Recebido</th><th>Cliente</th><th>Itens</th><th>Total</th><th>Status</th><th><span className="oculto">Ações</span></th></tr></thead>
+        <table><thead><tr><th>Recebido</th><th>Cliente</th><th>Itens</th><th>Entrega</th><th>Total</th><th>Status</th><th><span className="oculto">Ações</span></th></tr></thead>
           <tbody>{rows.map((p) => (
-            <tr key={p.id}><td data-r="Recebido">{curto(p.criado_em)}</td><td data-r="Cliente"><strong>{p.cliente_nome}</strong><small>{p.cliente_contato}</small><small>{p.cidade}</small></td>
+            <tr key={p.id}><td data-r="Recebido">{curto(p.criado_em)}</td><td data-r="Cliente"><strong><Link href={`/painel/pedidos/${p.id}`}>{p.cliente_nome}</Link></strong><small>{p.email || p.cliente_contato}</small><small>{p.cidade}{p.uf ? `, ${p.uf}` : ""}</small></td>
               <td data-r="Itens">{p.itens.map((i: { modelo: string; cor: string; pulseira: string; quantidade: number }, k: number) => <span className="linha" key={k}>{i.quantidade} × {i.modelo}, {CORES[i.cor]?.nome.toLowerCase()}, pulseira de {i.pulseira.toLowerCase()}</span>)}<small>{PULSOS[p.pulso as keyof typeof PULSOS]}</small></td>
-              <td data-r="Total">{reais(p.total_centavos)}</td><td data-r="Status"><span className={`st ${p.status}`}>{NOME[p.status]}</span><small>{p.protocolo}</small></td>
-              <td><Acoes tipo="pedidos" id={p.id} opcoes={TRANSICOES.pedido[p.status as keyof typeof TRANSICOES.pedido]} /></td></tr>))}</tbody></table>)}
+              <td data-r="Entrega">{p.entrega_nome ? <>{p.entrega_nome}<small>{p.entrega_chega}</small></> : "A combinar"}</td>
+              <td data-r="Total">{reais(p.total_centavos)}<small className={p.pagamento_situacao === "pago" ? "pago" : ""}>{DINHEIRO[p.pagamento_situacao] ?? "A combinar"}</small></td><td data-r="Status"><span className={`st ${p.status}`}>{NOME[p.status]}</span><small>{p.protocolo}</small></td>
+              <td><Acoes tipo="pedidos" id={p.id} rastreio={p.entrega_local === false} opcoes={TRANSICOES.pedido[p.status as keyof typeof TRANSICOES.pedido]} /></td></tr>))}</tbody></table>)}
     </section>
   );
 }

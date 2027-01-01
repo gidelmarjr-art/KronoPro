@@ -1,9 +1,12 @@
 import { NextResponse, type NextRequest } from "next/server";
 
+/** Quem chama este é o meio de pagamento, de outra origem: o que o protege é a assinatura do aviso. */
+const DE_FORA = new Set(["/api/pagamentos/aviso"]);
+
 /** CSP com nonce por requisição e bloqueio de escrita vinda de outra origem. */
 export function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  if (pathname.startsWith("/api/") && !["GET", "HEAD"].includes(req.method)) {
+  if (pathname.startsWith("/api/") && !DE_FORA.has(pathname) && !["GET", "HEAD"].includes(req.method)) {
     const origem = req.headers.get("origin");
     const host = req.headers.get("host");
     let mesma = false;

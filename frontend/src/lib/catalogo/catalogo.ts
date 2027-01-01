@@ -24,9 +24,9 @@ export const ORDEM_PULSEIRAS = Object.keys(PULSEIRAS) as Pulseira[];
 export const tomDe = (p: Pulseira, cor: string): [string, string] => (p === "metal" ? [`Elos em ${CORES[cor].nome.toLowerCase()}`, CORES[cor].hex] : CORES[cor][p]);
 
 export const PULSOS = {
-  p: "Pequena, para pulsos de 130 a 155 mm",
-  m: "Média, para pulsos de 150 a 180 mm",
-  g: "Grande, para pulsos de 175 a 210 mm",
+  p: "Pequena, para pulsos de 130 a 155\u00a0mm",
+  m: "Média, para pulsos de 150 a 180\u00a0mm",
+  g: "Grande, para pulsos de 175 a 210\u00a0mm",
   medir: "Quero medir na visita",
 } as const;
 export type Pulso = keyof typeof PULSOS;
@@ -49,4 +49,4 @@ export const modeloDe = (s: string) => MODELOS.find((m) => m.slug === s);
 export const mm = (n: number) => `${n.toLocaleString("pt-BR")}\u00a0mm`;
 export const tamanho = (m: Modelo) => (m.medidas.largura === m.medidas.altura ? mm(m.medidas.largura) : `${m.medidas.largura}\u00a0×\u00a0${m.medidas.altura}\u00a0mm`);
 export const foto = (slug: string, cor: string, vista: "frente" | "perfil") => `/fotos/${slug}-${cor}-${vista}.jpg`;
-export const reais = (c: number) => (c / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: c % 100 ? 2 : 0 });
+export { reais } from "@backend/servicos/contas";

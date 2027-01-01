@@ -1,2 +1,1 @@
-import { rotaStatus } from "@backend/rotas/status";
-export const PATCH = rotaStatus("agendamento");
+export { agendamento as PATCH } from "@backend/rotas/status";

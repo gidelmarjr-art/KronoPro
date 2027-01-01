@@ -20,6 +20,10 @@ const hmac = (segredo: string | undefined, v: string) => {
   if (!segredo) throw new Error("Segredo ausente: rode npm run preparar");
   return createHmac("sha256", segredo).update(v).digest("base64url");
 };
+/** Assina um texto para um uso só: a assinatura da chave de um pedido não serve para um aviso de pagamento, nem para a sessão do painel. */
+export const assinado = (uso: string, texto: string) => hmac(process.env.SEGREDO_SESSAO, `${uso}\n${texto}`);
+/** Compara sem dar pista, pelo tempo de resposta, de quantas letras estão certas. */
+export const confere = (a: string, b: string) => { const x = Buffer.from(a), y = Buffer.from(b); return x.length === y.length && timingSafeEqual(x, y); };
 export const ipHash = (req: Request) => hmac(process.env.SEGREDO_IP, ip(req)).slice(0, 22);
 
 export async function auditar(acao: string, req: Request | null, meta: Record<string, unknown> = {}) {
@@ -42,9 +46,22 @@ export async function limitar(req: Request, rota: string, max: number, segundos:
   }
 }
 
-export async function lerJson(req: Request, maxBytes = 8_192) {
+/** Limite só do que deu errado: cartão recusado, código chutado, cupom que não existe. Quem compra sem errar não gasta nada. */
+export const limiteDeErros = (rota: string, max: number, segundos: number, mensagem: string) => ({
+  async conferir(req: Request) {
+    const { rows } = await pool.query("SELECT contagem FROM limites WHERE chave=$1 AND janela=to_timestamp(floor(extract(epoch FROM now())/$2)*$2)", [`${rota}:${ipHash(req)}`, segundos]);
+    if (rows[0]?.contagem >= max) throw new Falha(429, mensagem, { "Retry-After": segundos });
+  },
+  async contar(req: Request) { await limitar(req, rota, Infinity, segundos); },
+});
+
+export async function lerTexto(req: Request, maxBytes = 8_192) {
   const txt = await req.text();
   if (Buffer.byteLength(txt) > maxBytes) throw new Falha(413, "Conteúdo grande demais.");
+  return txt;
+}
+export async function lerJson(req: Request, maxBytes?: number) {
+  const txt = await lerTexto(req, maxBytes);
   try { return JSON.parse(txt) as unknown; } catch { throw new Falha(400, "JSON inválido."); }
 }
 

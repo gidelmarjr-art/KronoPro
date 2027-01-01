@@ -4,6 +4,8 @@ import { catalogo } from "./catalogo";
 type P = { modelos: Record<string, number>; pulseiras: Record<string, number> };
 let memo: { ate: number; v: P } | null = null;
 
+/** O preço mudou no meio de uma compra: a próxima página busca o novo. */
+export const esquecerPrecos = () => { memo = null; };
 /** Preços do banco com memória de 60 s. Sem banco, o site abre e a compra fica indisponível. */
 export async function precos(): Promise<P | null> {
   if (memo && memo.ate > Date.now()) return memo.v;
