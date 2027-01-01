@@ -24,18 +24,23 @@ const medeFaixas = (s: HTMLElement): Faixa[] => {
   return [...s.querySelectorAll<HTMLElement>(".des-etapa")].map((e, i) => (i === TUDO ? [e.offsetTop + e.offsetHeight, lista.offsetTop] : [topo, e.offsetTop]));
 };
 
+/** As setinhas só aparecem no celular e no tablet, e com elas vem o ritmo mais macio das trocas. */
+const comSetas = (e: HTMLElement | null) => !!e && getComputedStyle(e).display !== "none";
+
 /** O Kairo se desmonta com a rolagem: uma etapa para cada peça, depois todas juntas, depois fechado. */
 export function Desmonte() {
-  const r = useRef<HTMLElement>(null), palco = useRef<HTMLDivElement>(null), lona = useRef<HTMLCanvasElement>(null), cena = useRef<Cena | null>(null), ult = useRef(0), destino = useRef<number | null>(null), alta = useRef(0), le = useRef(() => {});
+  const r = useRef<HTMLElement>(null), palco = useRef<HTMLDivElement>(null), lona = useRef<HTMLCanvasElement>(null), cena = useRef<Cena | null>(null), ult = useRef(0), destino = useRef<number | null>(null), alta = useRef(0), le = useRef(() => {}), setas = useRef<HTMLDivElement>(null), dedo = useRef(false), quieta = useRef(0);
   const [passo, setPasso] = useState(0), [peca, setPeca] = useState<Peca | null>(null), [estado, setEstado] = useState<"espera" | "pronto" | "sem3d">("espera"), [faixas, setFaixas] = useState<Faixa[]>([]);
 
+  /** Com a página parada e o dedo fora da tela, o relógio não fica no meio de uma troca: a peça mais perto termina de chegar. */
+  const descansa = () => { clearTimeout(quieta.current); quieta.current = window.setTimeout(() => { if (!dedo.current && comSetas(setas.current)) cena.current?.assenta(); }, 170); };
   useGSAP(() => {
     if (semMovimento()) return;
     // a unidade é a da altura da seção: no celular, a barra do navegador muda innerHeight no meio do caminho
     const f = (s: ScrollTrigger) => {
       if (alta.current && Math.abs(r.current!.offsetHeight - alta.current) > 1) return; // a tela acabou de mudar de altura: quem acerta a posição é o ResizeObserver, mais abaixo
       const tela = r.current!.offsetHeight / ALTURA, u = Math.min(FIM, Math.max(0, ((s.scroll() - s.start) / tela - COMECO) / PASSO)), n = Math.round(u);
-      ult.current = u; cena.current?.progresso(u); palco.current!.style.backgroundColor = FUNDO[PECAS[n - 1]?.p] ?? NEUTRO; setPasso(n); if (n === destino.current) destino.current = null; if (n !== TUDO) setPeca(null);
+      ult.current = u; cena.current?.progresso(u); palco.current!.style.backgroundColor = FUNDO[PECAS[n - 1]?.p] ?? NEUTRO; setPasso(n); if (n === destino.current) destino.current = null; if (n !== TUDO) setPeca(null); descansa();
     };
     const st = ScrollTrigger.create({ trigger: r.current, start: "top top", end: "bottom bottom", onUpdate: f, onRefresh: f }); le.current = () => f(st);
   }, { scope: r });
@@ -49,30 +54,31 @@ export function Desmonte() {
         if (!vivo) return;
         const c = await criarDesmonte(tela, { calmo: false, inicio: ult.current, fonte, aoEscolher: (p) => setPeca(p) });
         if (!vivo) return c.destruir();
-        cena.current = c; c.medir(medeFaixas(r.current!)); c.progresso(ult.current); setEstado("pronto");
+        cena.current = c; c.medir(medeFaixas(r.current!), comSetas(setas.current)); c.progresso(ult.current); setEstado("pronto");
       } catch (e) { console.warn("3D indisponível", e); if (vivo) setEstado("sem3d"); }
     };
     // quem vem do quadro da abertura vê a foto crescer até a tela inteira; o 3D só começa depois, para não travar esse movimento
     const t = setTimeout(liga, jaNavegou() ? 900 : 0);
     // o texto muda de altura com a fonte e com a largura, e o relógio se ajeita no que sobra
     const ro = new ResizeObserver(() => {
-      const s = r.current!, f = medeFaixas(s), u = ult.current, mudou = alta.current && Math.abs(s.offsetHeight - alta.current) > 1; alta.current = s.offsetHeight; setFaixas(f); cena.current?.medir(f);
+      const s = r.current!, f = medeFaixas(s), u = ult.current, mudou = alta.current && Math.abs(s.offsetHeight - alta.current) > 1; alta.current = s.offsetHeight; setFaixas(f); cena.current?.medir(f, comSetas(setas.current));
       // ao deitar o celular as etapas mudam de altura: a página fica na mesma peça
       if (mudou) { if (u > 0 && u < FIM) scrollTo(0, lugar(s, u)); else le.current(); }
     }); ro.observe(tela.parentElement!); r.current!.querySelectorAll(".des-etapa").forEach((e) => ro.observe(e));
     const io = new IntersectionObserver(([e]) => cena.current?.visivel(e.isIntersecting)); io.observe(r.current!);
-    return () => { vivo = false; clearTimeout(t); ro.disconnect(); io.disconnect(); cena.current?.destruir(); cena.current = null; };
+    return () => { vivo = false; clearTimeout(t); clearTimeout(quieta.current); ro.disconnect(); io.disconnect(); cena.current?.destruir(); cena.current = null; };
   }, []);
   useEffect(() => { cena.current?.escolhe(peca); }, [peca, estado]);
 
-  /** As setinhas andam uma etapa. Toques seguidos somam: contam a partir de onde a página já está indo. */
-  const anda = (d: 1 | -1) => {
-    const n = Math.min(FIM, Math.max(0, (destino.current ?? passo) + d)); destino.current = n; irPara(lugar(r.current!, n), .85);
-  };
+  /** A página muda de lugar na hora, o que não se vê porque o palco está preso na tela, e o relógio passeia até a etapa no tempo dele. */
+  const vai = (n: number) => { destino.current = n; cena.current?.passeia(n); irPara(lugar(r.current!, n), 0); };
+  /** As setinhas andam uma etapa. Toques seguidos somam: contam a partir de onde o relógio já está indo. */
+  const anda = (d: 1 | -1) => vai(Math.min(FIM, Math.max(0, (destino.current ?? passo) + d)));
   useEffect(() => {
     // quem volta a arrastar retoma o comando: a próxima seta conta de onde a pessoa parou
     const larga = (e: Event) => { if (!(e.target as Element).closest?.(".des-setas")) destino.current = null; }, c = new AbortController(), o = { passive: true, signal: c.signal };
     addEventListener("touchmove", larga, o); addEventListener("wheel", larga, o);
+    addEventListener("touchstart", () => { dedo.current = true; }, o); for (const t of ["touchend", "touchcancel"]) addEventListener(t, (e) => { dedo.current = (e as TouchEvent).touches.length > 0; descansa(); }, o);
     return () => c.abort();
   }, []);
 
@@ -100,9 +106,9 @@ export function Desmonte() {
           <article {...etapa(FIM)}><h2>{FECHA.t}</h2><p>{FECHA.d}</p><Ligacao href="/#montar" className="botao cheio" tabIndex={passo === FIM || parado ? 0 : -1}>Montar o meu</Ligacao></article>
         </div>
         <nav className={`des-riscos ${passo === TUDO ? "" : "sim"}`} aria-label="Peças do relógio" inert={passo === TUDO}>
-          {PECAS.map((x, i) => <Ligacao key={x.p} href={`/por-dentro#${x.p}`} replace scroll={false} className={i + 1 === passo ? "sim" : i + 1 < passo ? "foi" : ""} aria-current={i + 1 === passo ? "step" : undefined}><span>{x.nome}</span></Ligacao>)}
+          {PECAS.map((x, i) => <Ligacao key={x.p} href={`/por-dentro#${x.p}`} replace scroll={false} onClick={(e) => { if (comSetas(setas.current)) { e.preventDefault(); vai(i + 1); } }} className={i + 1 === passo ? "sim" : i + 1 < passo ? "foi" : ""} aria-current={i + 1 === passo ? "step" : undefined}><span>{x.nome}</span></Ligacao>)}
         </nav>
-        <div className="des-setas" role="group" aria-label="Passar de peça em peça">
+        <div className="des-setas" ref={setas} role="group" aria-label="Passar de peça em peça">
           <button disabled={passo === 0} onClick={() => anda(-1)} aria-label={`Voltar: ${nome(Math.max(0, passo - 1))}`}><Seta volta /></button>
           <button disabled={passo === FIM} onClick={() => anda(1)} aria-label={`Avançar: ${nome(Math.min(FIM, passo + 1))}`}><Seta /></button>
         </div>

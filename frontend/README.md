@@ -58,7 +58,7 @@ Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem
 - **Entrada da abertura:** o relógio acende e recua, e as letras do nome se abrem para os lados. É feita em CSS e só roda quando a pessoa chega ao site, não a cada volta à página inicial.
 - **Tela do relógio:** é um desenho feito na hora, com a hora de quem visita, encaixado na perspectiva da foto.
 - **Seções presas à rolagem:** GSAP liga a posição da página ao que aparece. É assim em "Um dia com ele" e no desmonte.
-- **Desmonte:** cada etapa diz onde está cada peça, para onde a câmera olha e o que a tela mostra. Entre duas etapas, tudo é calculado no meio do caminho.
+- **Desmonte:** cada etapa diz onde está cada peça, para onde a câmera olha e o que a tela mostra. Entre duas etapas, tudo é calculado no meio do caminho. No celular, a seta muda a página de lugar na hora e o relógio vai até a próxima peça no próprio ritmo: a que sai cruza a tela, e a seguinte sobe depois. Se o dedo solta a página entre duas peças, a mais perto termina de chegar.
 - **Configurador:** a cena roda fora da linha principal do navegador. Se o aparelho não permite, roda na própria página; sem 3D, entra a foto do modelo. O mostrador é desenhado na proporção da tela de cada relógio e troca no mesmo quadro que a caixa.
 - **Troca de página:** a foto da coleção cresce até virar a do modelo, e o quadro da abertura vira a página do relógio por dentro. São as transições nativas do navegador, usadas pelo React.
 - **Menos movimento:** quando o aparelho pede isso, a rolagem volta ao normal e o desmonte vira uma página parada, com todos os textos.

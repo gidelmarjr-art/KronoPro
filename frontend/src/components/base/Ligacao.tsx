@@ -22,5 +22,5 @@ export function Ligacao({ href, onClick, ...p }: Omit<ComponentProps<typeof Link
   const [perto, set] = useState(false), rota = usePathname();
   const chega = () => { if (!perto) { set(true); adianta(href); } };
   return <Link href={href} prefetch={perto ? true : null} onPointerEnter={chega} onFocus={chega} onTouchStart={chega} {...p}
-    onClick={(e) => { onClick?.(e); const h = href.split("#")[1]; if (h && rota === (href.split("#")[0] || rota) && !e.ctrlKey && !e.metaKey && document.getElementById(h)) { e.preventDefault(); requestAnimationFrame(() => irPara(`#${h}`)); } }} />;
+    onClick={(e) => { onClick?.(e); if (e.defaultPrevented) return; const h = href.split("#")[1]; if (h && rota === (href.split("#")[0] || rota) && !e.ctrlKey && !e.metaKey && document.getElementById(h)) { e.preventDefault(); requestAnimationFrame(() => irPara(`#${h}`)); } }} />;
 }
