@@ -82,18 +82,17 @@ def faz(arq, P, com_uv=("imagem", "luz", "ceramica", "trama", "couro"), ao=False
 
 def silhueta(m):
     """Contornos vistos de frente, em milímetros: caixa, tela, pontas da pulseira e coroa."""
-    c = formas.super_(m["a"], m["b"], m["n"], 72); d = lambda p: "M" + "L".join(f"{x:.1f},{-y:.1f}" for x, y in p) + "Z"
-    w, b = m["pul"] / 2, m["b"]; y0 = b * (1 - (w / m["a"]) ** m["n"]) ** (1 / m["n"]); s = d(c(0)) + d(c(-3.75))
+    c = relogio.contorno(m, 72 if "r" not in m else 96); d = lambda p: "M" + "L".join(f"{x:.1f},{-y:.1f}" for x, y in p) + "Z"
+    w, b = m["pul"] / 2, m["b"]; y0 = relogio.topo_em(m, w); s = d(c(0)) + d(c(-3.75))
     for k in (-1, 1): s += f"M{-w:.1f},{k * y0:.1f}L{-w * .94:.1f},{k * (b + 11):.1f}Q{-w * .94:.1f},{k * (b + 12.5):.1f} {-w * .8:.1f},{k * (b + 12.5):.1f}L{w * .8:.1f},{k * (b + 12.5):.1f}Q{w * .94:.1f},{k * (b + 12.5):.1f} {w * .94:.1f},{k * (b + 11):.1f}L{w:.1f},{k * y0:.1f}"
-    if m["n"] < 2.5:
-        g = np.radians(24); u, v = np.array([np.cos(g), np.sin(g)]), np.array([-np.sin(g), np.cos(g)]); a = m["a"]; p = [u * r + v * t for r, t in ((a, -2.6), (a + 2, -2.6), (a + 2, 2.6), (a, 2.6))]
-    else: p = [np.array([m["a"] + r, b * .33 + t]) for r, t in ((0, -2.6), (2, -2.6), (2, 2.6), (0, 2.6))]
+    ang, alto, tam = relogio.coroa(m); g = np.radians(ang); u, v = np.array([np.cos(g), np.sin(g)]), np.array([-np.sin(g), np.cos(g)]); a, l = m["a"], 2.6 * tam
+    p = [u * r + v * t + [0, alto] for r, t in ((a, -l), (a + 2, -l), (a + 2, l), (a, l))]
     return s + "M" + "L".join(f"{x:.1f},{-y:.1f}" for x, y in p)
 
 
 if __name__ == "__main__":
     so = sys.argv[1:]; formas.QUALI = .62
-    json.dump({m["slug"]: dict(largura=round(m["a"] * 2, 1), altura=round(m["b"] * 2, 1), espessura=round(10.1 * m["alt"], 1), pulseira=m["pul"], ponta=round(m["b"] * 2 + 8, 1), forma=m["n"]) for m in relogio.MODELOS}, open(os.path.join(CAT, "medidas.json"), "w"), indent=1)
+    json.dump({m["slug"]: dict(largura=round(m["a"] * 2, 1), altura=round(m["b"] * 2, 1), espessura=round(10.1 * m["alt"], 1), pulseira=m["pul"], ponta=round(m["b"] * 2 + 8, 1), tela=round((m["b"] - 3.75) / (m["a"] - 3.75), 4) if m.get("inteira") else 1) for m in relogio.MODELOS}, open(os.path.join(CAT, "medidas.json"), "w"), indent=1)
     json.dump({m["slug"]: silhueta(m) for m in relogio.MODELOS}, open(os.path.join(CAT, "silhuetas.json"), "w"))
     for m in relogio.MODELOS:
         if so == ["aberto"]:                                         # só o Kairo desmontado

@@ -57,7 +57,7 @@ export function Carrinho() {
       {itens.length === 0 ? (
         <div className="vazio">
           <p>Seu carrinho está vazio.</p>
-          <Ligacao className="botao" href="/colecao" onClick={() => abrir(null)}>Ver os seis modelos</Ligacao>
+          <Ligacao className="botao" href="/colecao" onClick={() => abrir(null)}>Ver todos os relógios</Ligacao>
         </div>
       ) : (
         <>

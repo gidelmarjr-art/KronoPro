@@ -1,5 +1,5 @@
 """Fotografa a coleção. Uso, na pasta estudio: python fotografar.py grupo[:nome,nome] ... [esc=.4]
-Grupos: hero, produto, dia, recurso, detalhe, faixa, aberto, janela, raiox, mesa, frente, oficina, uso. `esc` reduz tamanho e amostras para provas, que saem em estudio/provas."""
+Grupos: hero, produto, dia, recurso, detalhe, faixa, novos, aberto, janela, raiox, mesa, frente, oficina, uso. `esc` reduz tamanho e amostras para provas, que saem em estudio/provas."""
 import json, math, os, sys
 import bpy, bmesh
 import numpy as np
@@ -192,11 +192,27 @@ def detalhe(qual):
 
 
 def faixa(qual):
-    """Os seis em arco, vistos de cima, como as horas de um mostrador."""
-    quadro(2400, 1350, 110); mundo(.42, "#c3d3df"); solido("chao", bloco(300, 300, 1, 1, .1), tinta("#46698c", .7, .25), 1, (0, 0, -1)); sol((.62, .3, -.5), 5.6, "#ffe8c9", .6); area((-20, 10, 26), (0, 0, 0), 12, 2600, "#ffffff", 12)
-    for i, (s, c, p, t) in enumerate((("alba", "champanhe", "couro", "ponteiros"), ("norte", "aco", "metal", "aviso"), ("kairo", "titanio", "silicone", "mostrador"), ("cume", "grafite", "trama", "corrida"), ("vesper", "noite", "couro", "pulso"), ("mare", "aco", "silicone", "ponteiros"))):
-        a = R(-62 + i * 24.8); r, _ = monta(s, c, p, tela=tela(t), luz="luz", brilho=1.2); r.rotation_euler = Euler((R(24), 0, -a * .55), "XYZ"); r.location = (math.sin(a) * 21, math.cos(a) * 9 - 6, 0); pousa(r)
-    camera((0, -44, 50), (0, -5.5, 2.2), 50, 6); salva("faixa.jpg")
+    """Os dez em duas fileiras, vistos de cima. O texto do site entra embaixo."""
+    quadro(*((1000, 1900) if qual and "pe" in qual else (2400, 1350)), 110); mundo(.42, "#c3d3df"); solido("chao", bloco(300, 300, 1, 1, .1), tinta("#46698c", .7, .25), 1, (0, 0, -1)); sol((.62, .3, -.5), 5.6, "#ffe8c9", .6); area((-20, 10, 26), (0, 0, 0), 12, 2600, "#ffffff", 12)
+    tras = (("alba", "champanhe", "couro", "ponteiros"), ("norte", "aco", "metal", "aviso"), ("kairo", "titanio", "silicone", "mostrador"), ("cume", "grafite", "trama", "corrida"), ("vesper", "noite", "couro", "pulso"))
+    perto = (("mare", "aco", "silicone", "ponteiros"), ("nivel", "titanio", "couro", "mostrador"), ("prumo", "champanhe", "metal", "mostrador"), ("basalto", "grafite", "metal", "mostrador"), ("seixo", "champanhe", "silicone", "mostrador"))
+    em_pe = qual and "pe" in qual; dez = [*tras, *perto]                # para o celular: a mesma cena em três fileiras, com o texto embaixo
+    if em_pe: filas = (([dez[k] for k in (0, 2, 6)], 17.5, 9.6, 0), ([dez[k] for k in (5, 7, 8, 1)], 5.4, 8.5, 0), ([dez[k] for k in (4, 9, 3)], -6.8, 9.6, 0))
+    else: filas = ((tras, 7.6, 9.4, .0085), (perto, -2.6, 8.9, .0085))
+    for fila, y0, passo, arco in filas:
+        for i, (s, c, p, t) in enumerate(fila):
+            x = (i - (len(fila) - 1) / 2) * passo; r, _ = monta(s, c, p, tela=tela(t), luz="luz", brilho=1.2); r.rotation_euler = Euler((R(24), 0, R(-x * .9)), "XYZ"); r.location = (x, y0 - x * x * arco, 0); pousa(r)
+    camera((0, -44, 50), (0, -7.5, 0) if em_pe else (0, -3.5, 2.2), 38 if em_pe else 49, 6); salva("dez-pe.jpg" if em_pe else "dez.jpg")
+
+
+# ---------- as quatro formas novas ----------
+def novos(qual):
+    """Cada foto tem a proporção do relógio que mostra: em pé, deitada e duas quase quadradas."""
+    for s, c, p, parede, w, h, giro, alvo, mm in (("prumo", "champanhe", "metal", "#7c3f2a", 1000, 1900, -20, (.35, 0, 3.2), 232), ("nivel", "titanio", "couro", "#5f7f93", 2000, 950, -16, (-.6, 0, 3.35), 205),
+                                                  ("seixo", "champanhe", "silicone", "#b9a58c", 1100, 1000, -24, (.4, 0, 3.2), 176), ("basalto", "grafite", "metal", "#c3cacd", 1100, 1000, -24, (.4, 0, 3.2), 176)):
+        if qual and s not in qual: continue
+        quadro(w, h, 90); estudio(parede); luz_produto(); r, _ = monta(s, c, p, tela=tela("mostrador"), luz="luz", brilho=1); r.rotation_euler = Euler((R(74), 0, R(giro)), "XYZ"); pousa(r)
+        camera((0, -40, 6.4), alvo, mm); salva(f"novo-{s}.jpg")
 
 
 def aberto(qual):

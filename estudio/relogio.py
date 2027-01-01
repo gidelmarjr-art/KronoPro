@@ -2,9 +2,11 @@
 import math
 import numpy as np
 import miolo
-from malha import TAU, arred, bloco, curva, disco, fita, gira, junta, ret, super_, torno, tubo
+from malha import TAU, arred, bloco, curva, d_caixa, d_poli, disco, fita, gira, junta, livre, ret, super_, torno, tubo
 
 # a, b: meia largura e meia altura da caixa; n: forma do contorno; alt: espessura relativa; aro: acabamento do anel; pul: largura da pulseira no encaixe
+# r: canto em milímetros, para caixas de lados retos; lados: polígono; curva: raio em que a caixa se dobra sobre o pulso; inteira: a tela é desenhada na proporção da caixa
+# coroa: ângulo, altura e escala; botao: ângulo e altura, ou None
 MODELOS = [
     dict(slug="kairo", nome="Kairo", a=21.5, b=21.5, n=2.0, alt=1.0, aro="minutos", pul=22),
     dict(slug="alba", nome="Alba", a=19.0, b=19.0, n=2.0, alt=.84, aro="liso", pul=20),
@@ -12,6 +14,10 @@ MODELOS = [
     dict(slug="norte", nome="Norte", a=18.0, b=21.5, n=4.6, alt=.92, aro="liso", pul=22),
     dict(slug="cume", nome="Cume", a=23.5, b=23.5, n=2.0, alt=1.18, aro="recartilha", pul=24),
     dict(slug="mare", nome="Maré", a=22.0, b=22.0, n=2.0, alt=1.1, aro="moeda", pul=22),
+    dict(slug="prumo", nome="Prumo", a=10.5, b=21.5, n=5.0, r=6.2, alt=.8, aro="liso", pul=16, curva=62, inteira=True, coroa=(0, 0, .74), botao=None),
+    dict(slug="nivel", nome="Nível", a=22.0, b=15.0, n=5.0, r=7.0, alt=.9, aro="liso", pul=22, inteira=True, coroa=(0, 0, .92), botao=None),
+    dict(slug="seixo", nome="Seixo", a=16.5, b=20.5, n=2.18, alt=.98, aro="redondo", pul=18, coroa=(0, 0, .9), botao=None),
+    dict(slug="basalto", nome="Basalto", a=20.5, b=20.5, n=5.0, r=1.9, lados=8, alt=1.06, aro="faceta", pul=22, coroa=(0, 0, 1), botao=(-45, 0)),
 ]
 modelo = lambda s: next(m for m in MODELOS if m["slug"] == s)
 
@@ -22,18 +28,34 @@ def _minutos(f):
     return -np.clip((.13 - k) / .05, 0, 1) * np.where(h < .3, 1.8, 1)
 _recartilha = lambda f: -np.clip(np.abs(np.sin(f * 14)) ** .5 * -1 + 1, 0, 1) * 2.4
 _moeda = lambda f: -(.5 + .5 * np.cos(f * 120))
-RELEVO = dict(minutos=(_minutos, .2, 960), recartilha=(_recartilha, .42, 720), moeda=(_moeda, .28, 960), liso=(None, 0, 240))
+RELEVO = dict(minutos=(_minutos, .2, 960), recartilha=(_recartilha, .42, 720), moeda=(_moeda, .28, 960), liso=(None, 0, 240), redondo=(None, 0, 240), faceta=(None, 0, 288))
+# perfil do anel de metal em volta da tela
+PERFIL = dict(redondo=[(-2.5, 2.5), (-.35, 2.5), (-.35, 3.3, .9), (-1.5, 4.5, 1.1), (-2.1, 4.1, .3), (-2.5, 3.6)], faceta=[(-2.5, 2.5), (-.35, 2.5), (-.35, 2.85, .12), (-1.85, 4.3, .12), (-2.1, 4.25, .1), (-2.5, 3.6)])
+ARO = [(-2.5, 2.5), (-.5, 2.5), (-.5, 3.2, .2), (-1.45, 4.25, .3), (-2.05, 4.25, .15), (-2.5, 3.6)]
+
+
+def _dist(m): return d_poli(m["a"], m["lados"], m["r"]) if "lados" in m else d_caixa(m["a"], m["b"], m["r"])
+def contorno(m, N=240, mod=None): return livre(_dist(m), N, mod) if "r" in m else super_(m["a"], m["b"], m["n"], N, mod)
+def topo_em(m, x, d=0.0):
+    """Altura da borda de cima na posição x, com a borda afastada em d."""
+    if "r" not in m: return (m["b"] + d) * (1 - min(.999, abs(x) / (m["a"] + d)) ** m["n"]) ** (1 / m["n"])
+    f, x, (a, b) = _dist(m), min(abs(x), m["a"] + d - .05), (0.0, 80.0)
+    for _ in range(44): y = (a + b) / 2; a, b = (a, y) if f(np.array([[x, y]]))[0] > d else (y, b)
+    return a
+def coroa(m): return m.get("coroa") or ((24, 0, 1) if m["n"] < 2.5 else (0, m["b"] * .33, 1))
+def botao(m): return m["botao"] if "botao" in m else ((-24, 0) if m["n"] < 2.5 else (0, -m["b"] * .3))
 
 
 def planta(V, m):
     """UV visto de frente: 0..1 na largura total da caixa."""
+    if m.get("inteira"): return np.full((len(V), 2), .03)            # a gravação em arco não cabe nas caixas compridas: fica a cerâmica lisa
     return np.stack([V[:, 0] / (2 * m["a"]) + .5, V[:, 1] / (2 * m["b"]) + .5], 1)
 
 
 def externas(m, interno=False):
     """Caixa, aro, luz, tela, cristal, coroa e fundo: o que todo modelo tem."""
     k, P = m["alt"], {}
-    c, a = super_(m["a"], m["b"], m["n"]), m["a"]
+    c, a = contorno(m), min(m["a"], m["b"])
 
     # caixa em dois degraus, com uma fresta entre eles: o disco parece solto sobre a base
     per = arred([(-4.6, -3.7), (-1.9, -3.7, .5), (-.75, -1.55, .5), (-1.35, -1.15), (-1.35, -.75), (0, -.4, .35), (0, 1.75, .45), (-.75, 2.5, .25), (-1.6, 2.5), (-1.6, 1.9), (-2.7, 1.9), (-2.7, -2.7), (-4.6, -2.7)])
@@ -45,15 +67,15 @@ def externas(m, interno=False):
     # as pontes nascem na borda do degrau de baixo e descem para a pulseira
     for s in (1, -1):
         n = 16; xs = np.linspace(-larg / 2, larg / 2, 25)
-        borda = lambda x, d: (m["b"] + d) * (1 - min(.999, abs(x) / (m["a"] + d)) ** m["n"]) ** (1 / m["n"])
+        raiz = [topo_em(m, x, -2.6) for x in xs]
         V, F = [], []
         for i in range(n):
             t = i / (n - 1); aperta = 1 - .09 * t ** 2
             z0 = (-1.0 - 2.5 * t ** 1.8) * k; esp = (2.0 - .55 * t) * k; ponta = math.sqrt(max(0, 1 - max(0, (t - .8) / .2) ** 2)) * .5 + .5
             cima, baixo = [], []
-            for x in xs:
+            for x, y_raiz in zip(xs, raiz):
                 q = min(1, (1 - abs(x) / (larg / 2)) / .09); q = .55 + .45 * math.sin(min(1, q) * math.pi / 2)
-                y = borda(x, -2.6) * (1 - t) + (m["b"] + 4.0) * t
+                y = y_raiz * (1 - t) + (m["b"] + 4.0) * t
                 cima.append((x * aperta, s * y, z0 + esp / 2 * q * ponta)); baixo.append((x * aperta, s * y, z0 - esp / 2 * q * ponta))
             V += cima + baixo[::-1]
         K = 2 * len(xs)
@@ -66,20 +88,20 @@ def externas(m, interno=False):
 
     # aro: anel fino com a marcação do modelo
     f, forca, N = RELEVO[m["aro"]]
-    ca = super_(m["a"], m["b"], m["n"], N, f)
-    per = arred([(-2.5, 2.5), (-.5, 2.5), (-.5, 3.2, .2), (-1.45, 4.25, .3), (-2.05, 4.25, .15), (-2.5, 3.6)], 3)
+    ca = contorno(m, N, f); per = arred(PERFIL.get(m["aro"], ARO), 3 if m["aro"] != "redondo" else 6)
     P["aro__metal"] = [torno(ca, [(d, z * k, 1, forca if d > -1.7 and z > 2.6 else 0) for d, z in per])]
 
     # luz: o aro de 60 pontos, inclinado para dentro, entre o metal e a tela
     V, F = torno(c, [(-2.5, 3.55 * k), (-3.75, 2.95 * k)], False)
     ang = np.arctan2(V[:, 0], V[:, 1]) / TAU % 1    # 0 às 12 horas, sentido horário
+    if "r" in m: n = len(V) // 2; ang = np.tile((.25 - np.arange(n) / n) % 1, 2)     # em caixa de lados retos, os pontos ficam a distâncias iguais
     P["luz__luz"] = [(V, F, np.stack([ang, np.repeat([1, 0], len(V) // 2)], 1))]
 
     # tela: vidro preto com a imagem num disco logo à frente
     P["tela__vidro"] = [torno(c, [(-3.75, 2.05 * k), (-3.7, 2.15 * k), (-3.7, 2.9 * k), (-3.75, 2.95 * k)], False, (True, False))]
-    V, F = torno(c, [(-3.75, 2.95 * k, 1), (-3.75, 2.95 * k, .5)], False, (False, True))
-    lado = 2 * (min(m["a"], m["b"]) - 3.75)
-    P["tela__imagem"] = [(V, F, np.stack([V[:, 0] / lado + .5, V[:, 1] / lado + .5], 1))]
+    V, F = torno(c, [(-3.75, 2.95 * k, s) for s in ((1, .5) if "curva" not in m else (1, .9, .78, .64, .5, .36, .22, .1))], False, (False, True))
+    lx, ly = (2 * (x - 3.75) for x in ((m["a"], m["b"]) if m.get("inteira") else (a, a)))
+    P["tela__imagem"] = [(V, F, np.stack([V[:, 0] / lx + .5, V[:, 1] / ly + .5], 1))]
 
     # cristal: domo raso, encostado no aro
     topo = [(-2.12, (3.85 + 1.05 * (1 - s * s)) * k, s) for s in (1, .985, .96, .92, .85, .75, .6, .4, .2, .04)]
@@ -90,39 +112,50 @@ def externas(m, interno=False):
     V, F = torno(dentes, [(-.7, 0), (-.05, .25), (0, .5, 1, .16), (0, 2.0, 1, .16), (-.05, 2.2), (-.5, 2.55), (-.6, 2.5)], False, (True, True))
     Vs, Fs = torno(super_(2.35, 2.35, 2, 96), [(-.32, 2.5), (-.3, 2.62), (0, 2.62), (0, 2.5)], True)
     he, hf = disco(.9, 4.2, .1, (0, 0, -4.2), 24)
-    ang_c = 24 if m["n"] < 2.5 else 0
-    y0 = 0 if m["n"] < 2.5 else (m["b"] * .33)
+    ang_c, y0, tam = coroa(m)
     raio = m["a"] - .55
     def poe(V, ang, y=0, z=.55 * k):
-        V = gira(np.asarray(V) * [.94 * k, .94 * k, 1], "y", 90); V[:, 0] += raio; return gira(V, "z", ang) + [0, y, z]
+        V = gira(np.asarray(V) * [.94 * k * tam, .94 * k * tam, 1], "y", 90); V[:, 0] += raio; return gira(V, "z", ang) + [0, y, z]
     if interno:
         (hv, hF, hu), aneis = miolo.haste(); P["coroa__pecas"] = [(poe(hv, ang_c, y0), hF, hu)]; P["coroa__borracha"] = [(poe(v, ang_c, y0), f) for v, f in aneis]
     P["coroa__metal"] = [(poe(V, ang_c, y0), F)]; P["coroa__sinal"] = [(poe(Vs, ang_c, y0), Fs)]; P["coroa__aco"] = [(poe(he, ang_c, y0), hf)]
     bV, bF = bloco(1.9, 7.2, 1.25, .95, .3)
-    P["botao__metal"] = [(poe(bV, -24 if m["n"] < 2.5 else 0, 0 if m["n"] < 2.5 else -m["b"] * .3, .65 * k), bF)]
+    if botao(m): P["botao__metal"] = [(poe(bV, *botao(m), .65 * k), bF)]
 
     # fundo: anel de cerâmica com janela de safira e os sensores atrás dela
     e = -4.7 if m["n"] < 2.5 else -4.9
     per = arred([(-3.0, -3.7), (-3.0, -4.0, .3), (e, -4.75, .5), (-a * .52, -4.95), (-a * .52, -4.2), (e, -3.7)])
     V, F = torno(c, [(d, z * k) for d, z in per]); P["fundo__ceramica"] = [(V, F, planta(V, m))]
-    P["fundo__safira"] = [torno(super_(a * .48, a * .48), [(0, -4.2 * k), (0, -4.92 * k), (0, -5.12 * k, .8), (0, -5.2 * k, .5), (0, -5.22 * k, .1)], False, (True, True))]
+    novo = "coroa" in m                                                # nos modelos compridos, a janela dos sensores acompanha a caixa
+    jan, dj = (c, -a * .52) if novo else (super_(a * .48, a * .48), 0)
+    P["fundo__safira"] = [torno(jan, [(dj, -4.2 * k), (dj, -4.92 * k), (dj, -5.12 * k, .8), (dj, -5.2 * k, .5), (dj, -5.22 * k, .1)], False, (True, True))]
     S, E, G = [], [], []
-    S.append(disco(a * .46, .5, .05, (0, 0, -4.15 * k), 96))
+    S.append(torno(c, [(dj + .5, -4.15 * k + .5), (dj + .5, -4.15 * k)] + [(dj + .5, -4.15 * k, s) for s in (.85, .7, .55, .4, .25, .1)], False, (False, True)) if novo else disco(a * .46, .5, .05, (0, 0, -4.15 * k), 96))
+    te = min(1, a / 17); ex, ey = ((m[x] - a * .52 - 2.1 * te) / (a * .33) for x in "ab") if novo else (1, 1)
     for i in range(8):
-        g = i / 8 * TAU; x, y = math.cos(g) * a * .33, math.sin(g) * a * .33
-        (E if i % 2 else G).append(disco(1.45 if i % 2 else 1.75, .22, .04, (x, y, -4.36 * k), 28, 2.0 if i % 2 else 4.0))
-    E.append(disco(2.3, .22, .04, (0, 0, -4.36 * k), 40))
+        g = i / 8 * TAU; x, y = math.cos(g) * a * .33 * ex, math.sin(g) * a * .33 * ey
+        (E if i % 2 else G).append(disco((1.45 if i % 2 else 1.75) * te, .22, .04, (x, y, -4.36 * k), 28, 2.0 if i % 2 else 4.0))
+    E.append(disco(2.3 * te, .22, .04, (0, 0, -4.36 * k), 40))
     P["sensores__placa"], P["sensores__led"], P["sensores__fotodiodo"] = S, E, G
     if interno:
         for x in ("placa", "led", "fotodiodo"): del P["sensores__" + x]
         P.update({**miolo.sensores(a), **miolo.montar()})
+    if "curva" in m: P = {n: [(dobra(p[0], m), *p[1:]) for p in partes] for n, partes in P.items()}
     return P
+
+
+def dobra(V, m):
+    """A caixa acompanha o pulso: cada ponto desce conforme se afasta do centro."""
+    V = np.array(V, float); V[:, 2] -= V[:, 1] ** 2 / (2 * m["curva"]); return V
 
 
 # ---------- pulseiras ----------
 def caminho(m, n=120):
     """Meia volta no pulso, do encaixe até o fecho, no plano (y, z)."""
     y0, k = m["b"] + 3.3, m["alt"]
+    if "coroa" in m:                                                  # caixas baixas ou curvas: a volta no pulso mantém o mesmo tamanho
+        cai = y0 * y0 / (2 * m["curva"]) if "curva" in m else 0; f = max(0, 29.5 - y0 - 6.6)
+        return curva([(y0, -3.35 * k - cai), (y0 + 4.2 - cai * .12 + f * .45, -7.4 - cai * .95), (y0 + 6.6 + f - cai * .1, -15 - cai * .7), (y0 + 5.6 + f, -25.5 - cai * .3), (y0 - 1 + f * .9, -36), (y0 - 12 + f * .6, -43.6), (0, -46.6)], n)[0]
     P, _ = curva([(y0, -3.35 * k), (y0 + 4.2, -7.4), (y0 + 6.6, -15), (y0 + 5.6, -25.5), (y0 - 1, -36), (y0 - 12, -43.6), (0, -46.6)], n)
     return P
 

@@ -32,19 +32,31 @@ export const PULSOS = {
 export type Pulso = keyof typeof PULSOS;
 export const pulseiraPara = (mm: number): Exclude<Pulso, "medir"> => (mm < 153 ? "p" : mm < 178 ? "m" : "g");
 /** O pulso visto de cima tem perto de um terço da circunferência. O relógio assenta quando as pontas não passam dessa largura. */
-export const larguraDoPulso = (mm: number) => mm / 3.02;
+const TERCO = 3.02;
+export const larguraDoPulso = (mm: number) => mm / TERCO;
+/** A menor volta de pulso em que o relógio assenta, em milímetros. */
+export const pulsoMinimo = (slug: Slug) => Math.ceil((medidas[slug].ponta - 1) * TERCO);
 export const assenta = (slug: Slug, mm: number) => medidas[slug].ponta <= larguraDoPulso(mm) + 1;
 
-const TEXTO: Record<Slug, { nome: string; material: string; linha: string; texto: string }> = {
-  kairo: { nome: "Kairo", material: "Titânio e safira", linha: "O disco solto da base", texto: "O desenho que deu origem aos outros. Uma fresta separa o disco da base, e a borda traz sessenta riscos, um por minuto." },
-  alba: { nome: "Alba", material: "Titânio e safira", linha: "O mais fino", texto: "Tem 8,5 milímetros de altura e some debaixo do punho da camisa. A borda é lisa, sem marca nenhuma." },
-  vesper: { nome: "Vésper", material: "Titânio e safira", linha: "Almofada de cantos cheios", texto: "Nem redondo, nem quadrado. A tela ganha os cantos, e o relógio continua macio de olhar." },
-  norte: { nome: "Norte", material: "Titânio e safira", linha: "Retângulo macio", texto: "Mais alto do que largo, para ler mensagens inteiras sem rolar. É o que mostra mais texto por vez." },
-  cume: { nome: "Cume", material: "Titânio e safira", linha: "Borda recartilhada", texto: "O maior da coleção. A borda funda gira com luva, e a coroa tem o dobro da pegada." },
-  mare: { nome: "Maré", material: "Titânio e safira", linha: "Borda de moeda", texto: "Cento e vinte dentes finos na borda, como os relógios de mergulho antigos. Gira debaixo d'água sem escorregar." },
+/** As famílias de forma, na ordem do filtro. */
+export const FORMAS = { redondo: "Redondos", reto: "Quadrados e retangulares", outro: "Oval e de oito lados" } as const;
+export type Forma = keyof typeof FORMAS;
+const TEXTO: Record<Slug, { nome: string; forma: Forma; material: string; linha: string; texto: string }> = {
+  kairo: { nome: "Kairo", forma: "redondo", material: "Titânio e safira", linha: "O disco solto da base", texto: "O desenho que deu origem aos outros. Uma fresta separa o disco da base, e a borda traz sessenta riscos, um por minuto." },
+  prumo: { nome: "Prumo", forma: "reto", material: "Titânio e safira", linha: "Fino e em pé", texto: "Tem 21 milímetros de largura e a hora em duas linhas, uma sobre a outra. A caixa se curva com o pulso e é a mais fina de todas." },
+  vesper: { nome: "Vésper", forma: "reto", material: "Titânio e safira", linha: "Almofada de cantos cheios", texto: "Nem redondo, nem quadrado. A tela ganha os cantos, e o relógio continua macio de olhar." },
+  alba: { nome: "Alba", forma: "redondo", material: "Titânio e safira", linha: "O redondo mais fino", texto: "Tem 8,5 milímetros de altura e some debaixo do punho da camisa. A borda é lisa, sem marca nenhuma." },
+  nivel: { nome: "Nível", forma: "reto", material: "Titânio e safira", linha: "Retângulo deitado", texto: "Mais largo do que alto, com a hora inteira em uma linha. É o mais curto de ponta a ponta, e por isso assenta até no pulso fino." },
+  cume: { nome: "Cume", forma: "redondo", material: "Titânio e safira", linha: "Borda recartilhada", texto: "O maior da coleção. A borda funda gira com luva, e a coroa tem o dobro da pegada." },
+  seixo: { nome: "Seixo", forma: "outro", material: "Titânio e safira", linha: "Oval, sem nenhum canto", texto: "A borda é arredondada por inteiro, como uma pedra de rio. Passa pelo punho da camisa sem prender no tecido." },
+  norte: { nome: "Norte", forma: "reto", material: "Titânio e safira", linha: "Retângulo macio", texto: "Mais alto do que largo, para ler mensagens inteiras sem rolar. É o que mostra mais texto por vez." },
+  basalto: { nome: "Basalto", forma: "outro", material: "Titânio e safira", linha: "Oito lados", texto: "A borda larga tem oito faces inclinadas, e cada uma pega a luz de um jeito. É o desenho mais anguloso da coleção." },
+  mare: { nome: "Maré", forma: "redondo", material: "Titânio e safira", linha: "Borda de moeda", texto: "Cento e vinte dentes finos na borda, como os relógios de mergulho antigos. Gira debaixo d'água sem escorregar." },
 };
 export type Modelo = { slug: Slug; medidas: (typeof medidas)[Slug]; silhueta: string } & (typeof TEXTO)[Slug];
 export const MODELOS: Modelo[] = (Object.keys(TEXTO) as Slug[]).map((slug) => ({ slug, ...TEXTO[slug], medidas: medidas[slug], silhueta: silhuetas[slug] }));
+/** Os que chegaram agora, na ordem em que a página inicial mostra. */
+export const NOVOS: Slug[] = ["prumo", "nivel", "seixo", "basalto"];
 export const modeloDe = (s: string) => MODELOS.find((m) => m.slug === s);
 export const mm = (n: number) => `${n.toLocaleString("pt-BR")}\u00a0mm`;
 export const tamanho = (m: Modelo) => (m.medidas.largura === m.medidas.altura ? mm(m.medidas.largura) : `${m.medidas.largura}\u00a0×\u00a0${m.medidas.altura}\u00a0mm`);

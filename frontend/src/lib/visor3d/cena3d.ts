@@ -7,8 +7,9 @@ const VOLTA = Math.PI * 2, DISSOLVE = .5, REPOUSO = { y: .46, x: -.2 };
 
 export type Medida = { w: number; h: number; k: number };
 export type Cena = {
-  mostrar: (slug: string, cor: string, pulseira: string, lado?: number) => Promise<void>;
-  rosto: (b: ImageBitmap) => void;
+  /** `prop` é a proporção da tela do modelo (altura por largura) e `face`, o mostrador já desenhado nela: os dois entram em cena com o relógio. */
+  mostrar: (slug: string, cor: string, pulseira: string, lado?: number, prop?: number, face?: ImageBitmap) => Promise<void>;
+  rosto: (b: ImageBitmap, prop?: number) => void;
   medir: (m: Medida) => void;
   visivel: (v: boolean) => void;
   olhar: (x: number, y: number) => void;
@@ -49,7 +50,8 @@ export function criarCena(tela: HTMLCanvasElement | OffscreenCanvas, op: Medida 
 
   /* ---- troca: o último quadro fica congelado numa textura e se dissolve sobre o relógio novo ---- */
   const cam2 = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1), cena2 = new T.Scene();
-  let foto: T.FramebufferTexture | null = null, resta = 0, proximo: { g: T.Group; lado: number } | null = null;
+  let foto: T.FramebufferTexture | null = null, resta = 0, proximo: { g: T.Group; lado: number; prop: number; face?: ImageBitmap } | null = null, prop = 1;
+  const veste = (b: ImageBitmap) => { const velha = imagem.image as ImageBitmap | null; if (velha && (velha.width !== b.width || velha.height !== b.height)) imagem.dispose(); imagem.image = b; imagem.needsUpdate = true; velha?.close?.(); sujo = true; };
   const veu = new T.RawShaderMaterial({
     uniforms: { t: { value: null }, a: { value: 0 } }, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
     blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusConstantAlphaFactor, blendSrcAlpha: T.OneFactor, blendDstAlpha: T.OneMinusConstantAlphaFactor,
@@ -85,7 +87,7 @@ export function criarCena(tela: HTMLCanvasElement | OffscreenCanvas, op: Medida 
         quadro(); const b = rend.getDrawingBufferSize(new T.Vector2()); foto ??= new T.FramebufferTexture(b.x, b.y);
         rend.copyFramebufferToTexture(foto); resta = DISSOLVE; giroY.v += proximo.lado * 5;
       }
-      if (atual) eixo.remove(atual); atual = proximo.g; eixo.add(atual); proximo = null;
+      if (atual) eixo.remove(atual); atual = proximo.g; eixo.add(atual); prop = proximo.prop; if (proximo.face) veste(proximo.face); proximo = null;
     }
     mola(giroY, alvoY, arrasto ? 22 : 5.5, dt); mola(giroX, alvoX, arrasto ? 22 : 5.5, dt); quadro();
     if (resta > 0 && (resta -= dt) <= 0) sujo = true; // um último quadro já sem o véu
@@ -93,14 +95,16 @@ export function criarCena(tela: HTMLCanvasElement | OffscreenCanvas, op: Medida 
   q = requestAnimationFrame(laco);
 
   return {
-    async mostrar(slug, cor, pulseira, lado = 0) {
-      const n = ++pedido; fundo ??= mapa(`${base}/modelos/tex/fundo-cor.webp`).then((t) => (mapas.fundo = t));
+    async mostrar(slug, cor, pulseira, lado = 0, p = 1, face) {
+      const n = ++pedido; fundo ??= mapa(`${base}/modelos/tex/verso-cor.webp`).then((t) => (mapas.fundo = t));
       const [a, b] = await Promise.all([carrega(slug), carrega(`${slug}-${pulseira}`), fundo]);
-      if (n !== pedido || !vivo) return;
+      if (n !== pedido || !vivo) return face?.close();
       const g = vestir([a, b], cor as Cor); await rend.compileAsync(g, cam, cena); // só entra em cena com os shaders prontos
-      if (n !== pedido || !vivo) return; proximo = { g, lado };
+      if (n !== pedido || !vivo) return face?.close(); proximo?.face?.close(); proximo = { g, lado, prop: p, face };
     },
-    rosto(b) { const velha = imagem.image as ImageBitmap | null; if (velha && (velha.width !== b.width || velha.height !== b.height)) imagem.dispose(); imagem.image = b; imagem.needsUpdate = true; velha?.close?.(); sujo = true; },
+    rosto(b, p = 1) { // desenho feito para outra proporção não serve ao relógio que está em cena
+      if (proximo?.prop === p && proximo.face) { proximo.face.close(); proximo.face = b; } else if (p === prop) veste(b); else b.close();
+    },
     medir,
     visivel(v) { visivel = v; sujo = true; },
     olhar(x, y) { if (arrasto || op.calmo) return; const v = Math.round((alvoY - REPOUSO.y) / VOLTA) * VOLTA; alvoY = v + REPOUSO.y + x * .55; alvoX = REPOUSO.x + y * .2; },

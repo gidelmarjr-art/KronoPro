@@ -4,7 +4,7 @@ import { Essencial } from "@/components/inicio/Essencial";
 import { Frase } from "@/components/inicio/Frase";
 import { Dia } from "@/components/inicio/Dia";
 import { Montar } from "@/components/inicio/Montar";
-import { Colecao } from "@/components/modelo/Vitrine";
+import { Colecao } from "@/components/inicio/Colecao";
 import { Recursos } from "@/components/inicio/Recursos";
 import { RaioX } from "@/components/inicio/RaioX";
 import { Pulso } from "@/components/inicio/Pulso";

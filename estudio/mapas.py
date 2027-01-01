@@ -375,16 +375,21 @@ def bobina(T=1024):
 
 
 # ---------- fundo ----------
-def fundo(T=1536):
+def fundo(T=1536, nome="fundo", marca="KRONOPRO KAIRO", serie=" · SN KP43 2649 00127"):
     """Cerâmica polida com gravação a laser fosca. Lido por trás: o desenho sai espelhado."""
     S = Folha(43, 43, T, "#0c0d10", .1); y, x = np.mgrid[0:S.H, 0:S.W].astype("f4"); d = np.hypot(x / S.e - 21.5, 21.5 - y / S.e); S.varia(3, 191, rug=.012, c=.05); im = Image.new("L", (S.W, S.H))
     def arco(t, raio, meio, alto, fonte=DIN, esp=.12):
         ft = ImageFont.truetype(fonte, int(alto * 1.39 * S.e)); L = [ft.getlength(c) / S.e + esp for c in t]; a = meio - math.degrees(sum(L) / raio) / 2
         for ch, l in zip(t, L):
             a += math.degrees(l / raio) / 2; q = int(alto * 2.4 * S.e); g = Image.new("L", (q, q)); ImageDraw.Draw(g).text((q / 2, q / 2 + alto * .5 * S.e), ch, font=ft, fill=255, anchor="ms"); g = g.rotate(-a, resample=Image.BICUBIC); X, Y = S.W / 2 + math.sin(rad(a)) * raio * S.e, S.H / 2 - math.cos(rad(a)) * raio * S.e; im.paste(255, (int(X - q / 2), int(Y - q / 2)), g); a += math.degrees(l / raio) / 2
-    arco("KRONOPRO KAIRO", 14.6, 0, 1.5, NEGRITO, .34); arco("TITÂNIO GRAU 5 · CERÂMICA · CRISTAL DE SAFIRA · 5 ATM · CARGA SEM FIO · SN KP43 2649 00127", 14.5, 180, .74, DIN, .1)
+    arco(marca, 14.6, 0, 1.5, NEGRITO, .34); arco("TITÂNIO GRAU 5 · CERÂMICA · CRISTAL DE SAFIRA · 5 ATM · CARGA SEM FIO" + serie, 14.5, 180, .74, DIN, .1)
     M = np.asarray(im.transpose(Image.FLIP_LEFT_RIGHT), "f4") / 255; S.tinta(M, "#a7adb2", .62, 0, -.006, .95)
-    S.tinta(((d > 11.25) & (d < 11.5)).astype("f4"), "#1a1c20", .3, 0); S.riscos(50, 11, (.6, 3), .01, .06, -.0004); S.salva("fundo", 1.0, .0, meia=True)
+    S.tinta(((d > 11.25) & (d < 11.5)).astype("f4"), "#1a1c20", .3, 0); S.riscos(50, 11, (.6, 3), .01, .06, -.0004); S.salva(nome, 1.0, .0, meia=nome == "fundo", **({} if nome == "fundo" else dict(so=("cor",))))
+
+
+def verso():
+    """O mesmo fundo sem nome de modelo, para o configurador, que veste todas as caixas com ele."""
+    fundo(nome="verso", marca="KRONOPRO", serie="")
 
 
 # ---------- ladrilhos ----------
@@ -406,7 +411,7 @@ def aro(W=1920, H=16):
         Image.fromarray((np.clip(a, 0, 1) * 255).astype("uint8")).save(os.path.join(AQUI, "telas", nome + ".png"))
 
 
-TUDO = dict(placa=placa, pecas=pecas, bateria=bateria, chassi=chassi, bobina=bobina, fundo=fundo, ladrilhos=ladrilhos, aro=aro)
+TUDO = dict(placa=placa, pecas=pecas, bateria=bateria, chassi=chassi, bobina=bobina, fundo=fundo, verso=verso, ladrilhos=ladrilhos, aro=aro)
 if __name__ == "__main__":
     os.makedirs(SAI, exist_ok=True)
     for k in sys.argv[1:] or TUDO: t = time.time(); TUDO[k](); print("  ", k, round(time.time() - t, 1), "s", flush=True)

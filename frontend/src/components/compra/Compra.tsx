@@ -76,7 +76,7 @@ export function Compra({ children }: { children: ReactNode }) {
   if (!pronto) return <><h1>{ETAPAS[atual][2]}</h1><p className="carregando">Abrindo o carrinho</p></>;
   if (vazio) return (
     <><h1>Seu carrinho está vazio</h1><Desfazer />
-      <div className="vazio"><p>Escolha um relógio, e ele aparece aqui.</p><div className="lado-a-lado"><Ligacao className="botao cheio" href="/colecao">Ver os seis modelos</Ligacao>{compra.pedidos[0] && <Ligacao className="liga" href={`/pedido/${compra.pedidos[0].codigo}`}>Ver o último pedido</Ligacao>}</div></div></>
+      <div className="vazio"><p>Escolha um relógio, e ele aparece aqui.</p><div className="lado-a-lado"><Ligacao className="botao cheio" href="/colecao">Ver todos os relógios</Ligacao>{compra.pedidos[0] && <Ligacao className="liga" href={`/pedido/${compra.pedidos[0].codigo}`}>Ver o último pedido</Ligacao>}</div></div></>
   );
   return (
     <C.Provider value={{ consulta, entrega, c, pulso, faltaPulso, tipo: forma, escolher, ocupado, fechar }}>

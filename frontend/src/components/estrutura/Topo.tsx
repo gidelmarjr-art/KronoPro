@@ -39,7 +39,7 @@ export function Topo() {
       <header className={`topo ${nome ? "nome" : ""} ${passou ? "passou" : ""} ${some && !aberto ? "some" : ""} ${aberto ? "aberto" : ""}`}>
         <div className="topo-esq">
           <button className="botao-menu" aria-expanded={aberto} aria-controls="navegacao" onClick={() => abrir(aberto ? null : "menu")}><Mais /><span>{aberto ? "Fechar" : "Menu"}</span></button>
-          <Ligacao href="/colecao" className="so-largo">Coleção</Ligacao><Ligacao href="/por-dentro" className="so-largo">Por dentro</Ligacao>
+          <Ligacao href="/colecao" className="so-largo">Relógios</Ligacao><Ligacao href="/por-dentro" className="so-largo">Por dentro</Ligacao>
         </div>
         <Ligacao href="/" className="topo-marca" aria-label="KronoPro, início" tabIndex={nome || aberto ? 0 : -1}><Marca id="t" rotulo={null} /></Ligacao>
         <div className="topo-dir">
@@ -50,7 +50,7 @@ export function Topo() {
       <nav id="navegacao" className={`menu ${aberto ? "sim" : ""}`} aria-label="Principal" inert={!aberto} aria-hidden={!aberto}>
         <div className="menu-dentro" onClick={(e) => { if ((e.target as Element).closest("a")?.pathname === rota) abrir(null); }}>
           <ul className="menu-links">
-            <li><Ligacao href="/colecao">Coleção</Ligacao></li>
+            <li><Ligacao href="/colecao">Todos os relógios</Ligacao></li>
             <li><Ligacao href="/#montar">Montar o meu</Ligacao></li>
             <li><Ligacao href="/por-dentro">Por dentro</Ligacao></li>
             <li><button onClick={() => provar(null)}>Provar no pulso</button></li>

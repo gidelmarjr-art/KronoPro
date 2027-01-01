@@ -5,7 +5,7 @@
   "espessura": 10.1,
   "pulseira": 22,
   "ponta": 51.0,
-  "forma": 2.0
+  "tela": 1
  },
  "alba": {
   "largura": 38.0,
@@ -13,7 +13,7 @@
   "espessura": 8.5,
   "pulseira": 20,
   "ponta": 46.0,
-  "forma": 2.0
+  "tela": 1
  },
  "vesper": {
   "largura": 40.0,
@@ -21,7 +21,7 @@
   "espessura": 9.6,
   "pulseira": 22,
   "ponta": 48.0,
-  "forma": 3.1
+  "tela": 1
  },
  "norte": {
   "largura": 36.0,
@@ -29,7 +29,7 @@
   "espessura": 9.3,
   "pulseira": 22,
   "ponta": 51.0,
-  "forma": 4.6
+  "tela": 1
  },
  "cume": {
   "largura": 47.0,
@@ -37,7 +37,7 @@
   "espessura": 11.9,
   "pulseira": 24,
   "ponta": 55.0,
-  "forma": 2.0
+  "tela": 1
  },
  "mare": {
   "largura": 44.0,
@@ -45,6 +45,38 @@
   "espessura": 11.1,
   "pulseira": 22,
   "ponta": 52.0,
-  "forma": 2.0
+  "tela": 1
+ },
+ "prumo": {
+  "largura": 21.0,
+  "altura": 43.0,
+  "espessura": 8.1,
+  "pulseira": 16,
+  "ponta": 51.0,
+  "tela": 2.6296
+ },
+ "nivel": {
+  "largura": 44.0,
+  "altura": 30.0,
+  "espessura": 9.1,
+  "pulseira": 22,
+  "ponta": 38.0,
+  "tela": 0.6164
+ },
+ "seixo": {
+  "largura": 33.0,
+  "altura": 41.0,
+  "espessura": 9.9,
+  "pulseira": 18,
+  "ponta": 49.0,
+  "tela": 1
+ },
+ "basalto": {
+  "largura": 41.0,
+  "altura": 41.0,
+  "espessura": 10.7,
+  "pulseira": 22,
+  "ponta": 49.0,
+  "tela": 1
  }
 }

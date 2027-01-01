@@ -22,6 +22,39 @@ def super_(a, b, n=2.0, N=240, mod=None):
     return g
 
 
+def d_caixa(a, b, r):
+    """Distância de um ponto à borda de um retângulo de cantos redondos (negativa do lado de dentro)."""
+    def d(P):
+        q = np.abs(P) - [a - r, b - r]
+        return np.linalg.norm(np.maximum(q, 0), axis=1) + np.minimum(q.max(1), 0) - r
+    return d
+
+
+def d_poli(ap, lados, r):
+    """O mesmo para um polígono regular, com um lado virado para cima. `ap` vai do centro ao meio do lado."""
+    f = TAU / 4 + np.arange(lados) * TAU / lados; N = np.stack([np.cos(f), np.sin(f)], 1); T = np.stack([-N[:, 1], N[:, 0]], 1); meio = (ap - r) * math.tan(math.pi / lados)
+    def d(P):
+        fora = P @ N.T - (ap - r); ao_longo = np.maximum(np.abs(P @ T.T) - meio, 0); dentro = fora.max(1)
+        return np.where(dentro <= 0, dentro, np.hypot(np.maximum(fora, 0), ao_longo)[np.arange(len(P)), fora.argmax(1)]) - r
+    return d
+
+
+def livre(dist, N=240, mod=None):
+    """Contorno de qualquer forma dada pela distância à borda. Os pontos ficam a passos iguais, a partir das 3 horas."""
+    N = max(24, int(round(N * QUALI / 12)) * 12)
+    def raio(f, d):
+        D = np.stack([np.cos(f), np.sin(f)], 1); a, b = np.zeros(len(f)), np.full(len(f), 80.0)
+        for _ in range(44): m = (a + b) / 2; fora = dist(D * m[:, None]) > d; a, b = np.where(fora, a, m), np.where(fora, m, b)
+        return D * a[:, None]
+    fino = np.linspace(0, TAU, 2881); P = raio(fino, 0.0); s = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(P, axis=0), axis=1))]); f = np.interp(np.arange(N) / N * s[-1], s, fino)
+
+    def g(d=0.0, s=1.0, relevo=0.0):
+        p = raio(f, d)
+        if mod is not None and relevo: p = p * (1 + mod(f) * relevo / np.linalg.norm(p, axis=1))[:, None]
+        return p * s
+    return g
+
+
 def ret(w, h, r, k=5):
     """Retângulo de cantos redondos."""
     def g(d=0.0, s=1.0, relevo=0.0):

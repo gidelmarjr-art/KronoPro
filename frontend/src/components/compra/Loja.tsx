@@ -8,6 +8,7 @@ export type Precos = { modelos: Record<string, number>; pulseiras: Record<string
 
 type Ctx = {
   itens: Item[]; total: number | null; pronto: boolean;
+  precos: Precos;
   preco: (m: string, l: string) => number | null;
   por: (i: Item) => void; mudar: (i: number, q: number) => void; esvaziar: () => void;
   /** O último relógio que saiu do carrinho, enquanto ainda dá para voltar atrás. */ saiu: Item | null; desfazer: () => void;
@@ -46,7 +47,7 @@ export function Loja({ precos, children }: { precos: Precos; children: ReactNode
   }, [precos]);
 
   const v = useMemo<Ctx>(() => ({
-    itens, pronto, preco, painel, abrir, modeloProva, pulso,
+    itens, pronto, precos, preco, painel, abrir, modeloProva, pulso,
     medir: (mm) => { setPulso(mm); try { localStorage.setItem(CHAVE_PULSO, String(mm)); } catch {} },
     total: itens.reduce<number | null>((s, i) => { const p = preco(i.modelo, i.pulseira); return s === null || p === null ? null : s + p * i.quantidade; }, 0),
     saiu: fora?.item ?? null,
@@ -63,6 +64,6 @@ export function Loja({ precos, children }: { precos: Precos; children: ReactNode
     mudar: (k, q) => { if (q < 1 && itens[k]) setFora({ item: itens[k], k }); set((a) => (q < 1 ? a.filter((_, j) => j !== k) : a.map((i, j) => (j === k ? { ...i, quantidade: Math.min(5, q) } : i)))); },
     esvaziar: () => { setFora(null); set([]); },
     provar: (m) => { setModelo(m); abrir("agendar"); },
-  }), [itens, pronto, preco, painel, modeloProva, pulso, fora]);
+  }), [itens, pronto, precos, preco, painel, modeloProva, pulso, fora]);
   return <C.Provider value={v}>{children}</C.Provider>;
 }

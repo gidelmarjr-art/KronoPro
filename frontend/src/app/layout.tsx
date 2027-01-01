@@ -16,7 +16,7 @@ const fonte = Mona_Sans({ subsets: ["latin"], axes: ["wdth"], variable: "--fonte
 
 export const metadata: Metadata = {
   title: { default: "KronoPro, relógio inteligente com IA", template: "%s | KronoPro" },
-  description: "Seis relógios inteligentes com IA própria, aro de luz e caixa de titânio. Veja como são por dentro e monte o seu.",
+  description: "Dez relógios inteligentes com IA própria, aro de luz e caixa de titânio. Veja como são por dentro e monte o seu.",
 };
 export const viewport: Viewport = { themeColor: "#0c0e12", width: "device-width", initialScale: 1 };
 

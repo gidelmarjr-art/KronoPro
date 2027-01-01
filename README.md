@@ -1,6 +1,6 @@
 # KronoPro
 
-Site de um relógio inteligente, da vitrine ao painel da loja. A pessoa conhece os seis modelos, monta o dela em 3D, escolhe a entrega e paga, ou marca uma prova na loja, e acompanha tudo por um código. A equipe responde do outro lado, num painel próprio. O diferencial está na página que abre o relógio: **ele se desmonta em 3D conforme você desce, e cada uma das quinze peças de dentro para na tela e conta para que serve.**
+Site de um relógio inteligente, da vitrine ao painel da loja. A pessoa conhece os dez modelos, monta o dela em 3D, escolhe a entrega e paga, ou marca uma prova na loja, e acompanha tudo por um código. A equipe responde do outro lado, num painel próprio. O diferencial está na página que abre o relógio: **ele se desmonta em 3D conforme você desce, e cada uma das quinze peças de dentro para na tela e conta para que serve.**
 
 ![Abertura do site: o nome KRONOPRO em letras brancas gigantes, o relógio de pulseira laranja marcando 17:09 no centro e um quadro com o relógio desmontado no canto](docs/fotos/abertura.webp)
 
@@ -14,7 +14,8 @@ Projeto de portfólio. O relógio que aparece nas imagens é um modelo 3D. Preç
 
 - **Desmonte em 3D:** a rolagem abre o relógio peça por peça. No fim, as quinze ficam juntas na tela: dá para girar o conjunto com o mouse ou o dedo e escolher uma para ver de perto.
 - **Configurador:** a pessoa troca a caixa, a cor, a pulseira e o mostrador, e gira o relógio em 3D. O preço muda junto.
-- **Tamanho certo:** com a volta do pulso, o site mostra quais dos seis relógios assentam e qual pulseira pedir. Quem não sabe a medida aprende a tirar em casa com uma tira de papel.
+- **Uma página para todos os relógios:** os dez ficam juntos, com filtro por forma e por tamanho de pulso. Uma tabela compara medidas e preço.
+- **Tamanho certo:** com a volta do pulso, o site mostra quais dos dez relógios assentam e qual pulseira pedir. Quem não sabe a medida aprende a tirar em casa com uma tira de papel.
 - **Compra em três passos, sem cadastro:** carrinho, entrega e pagamento. No fim, a pessoa recebe um código e uma página só do pedido dela.
 - **Entrega pelo CEP:** o CEP traz a rua, o preço e o dia. Na Grande São Paulo, a pessoa escolhe o dia e o período. No resto do Brasil, a transportadora.
 - **Três formas de pagar:** Pix com QR code, cartão em até dez vezes ou na entrega, com maquininha ou dinheiro.
@@ -36,7 +37,7 @@ A página inicial responde na ordem em que as dúvidas aparecem: o que ele é, c
 | --- | --- |
 | ![Quatro versões da abertura: verde às 8h, azul às 12h, laranja às 17h e azul-escura às 21h](docs/fotos/quatro-horarios.webp) | ![Relógio azul mostrando que faltam 20 minutos para uma reunião, com a pergunta Quanto falta para a reunião? e os horários do dia embaixo](docs/fotos/inicio-dia.webp) |
 | **O que cada luz quer dizer** | **Qual tamanho assenta** |
-| ![Relógio com um arco de pontos acesos em volta da tela e uma lista de recados, como Faltam vinte minutos e Vire à direita](docs/fotos/inicio-luzes.webp) | ![Os seis relógios desenhados na mesma escala sobre um pulso de 15,5 cm; cinco assentam e o Cume fica grande](docs/fotos/inicio-tamanho.webp) |
+| ![Relógio com um arco de pontos acesos em volta da tela e uma lista de recados, como Faltam vinte minutos e Vire à direita](docs/fotos/inicio-luzes.webp) | ![Os dez relógios desenhados na mesma escala sobre um pulso de 15,5 cm; nove assentam e o Cume fica grande](docs/fotos/inicio-tamanho.webp) |
 | **Uma lente que atravessa o vidro** | **Os detalhes de perto** |
 | ![Relógio com um círculo que deixa ver a placa eletrônica embaixo do mostrador, ao lado do título Tem uma cidade embaixo do vidro](docs/fotos/inicio-raio-x.webp) | ![Fotos aproximadas do aro de luz e do encaixe da pulseira, sob o título De perto, tudo tem um motivo](docs/fotos/inicio-detalhes.webp) |
 
@@ -54,11 +55,17 @@ O Kairo se abre conforme a página desce. Cada peça tem uma parada própria, co
 | **Todas as peças na mesa** | **A oficina** |
 | ![As quinze peças vistas de cima sobre uma mesa clara, cada uma com o seu nome](docs/fotos/por-dentro-mesa.webp) | ![Relógio aberto sobre uma bancada azul, com a bateria e os parafusos ao lado, e o texto Trinta minutos na bancada](docs/fotos/por-dentro-oficina.webp) |
 
-### Coleção (`/colecao`)
+### Todos os relógios (`/colecao`)
 
-Os seis relógios lado a lado. Ao escolher um, a foto dele cresce até virar a página do modelo.
+A página inicial apresenta a coleção em uma foto e quatro formas de perto. Um botão leva a esta página, que é só dos relógios. Ao escolher um, a foto dele cresce até virar a página do modelo.
 
-![Página da coleção com o título Seis relógios, um só cérebro e as fotos do Kairo, de pulseira laranja, e do Alba, de pulseira de couro](docs/fotos/colecao.webp)
+![Página com o título Dez relógios, um só cérebro, os filtros por forma e as fotos do Kairo, de pulseira laranja, e do Prumo, fino e dourado](docs/fotos/colecao.webp)
+
+| A coleção na página inicial | As medidas lado a lado |
+| --- | --- |
+| ![Os dez relógios em duas fileiras sobre fundo azul, com o botão Ver todos os relógios](docs/fotos/inicio-colecao.webp) | ![Tabela com o contorno de cada relógio na mesma escala, a caixa, a espessura, o pulso mínimo e o preço](docs/fotos/colecao-medidas.webp) |
+
+Há quatro redondos, quatro quadrados ou retangulares, um oval e um de oito lados. O Prumo é o mais fino: fica em pé, tem 21 mm de largura e se curva com o pulso. O Nível é deitado. Nesses dois, o mostrador é desenhado de novo para a proporção da tela.
 
 ### Modelo (`/modelo/[slug]`)
 
@@ -95,7 +102,7 @@ O agendamento de uma prova na loja também abre na lateral, em qualquer página.
 
 | Prova: serviço, especialista e dia | Prova: horário e modelo |
 | --- | --- |
-| ![Painel lateral de agendamento com três serviços, três especialistas e os próximos dias](docs/fotos/agendar-servico.webp) | ![Grade de horários da manhã e da tarde com 10:30 escolhido, 15:30 riscado por já estar ocupado e os seis modelos para provar](docs/fotos/agendar-horario.webp) |
+| ![Painel lateral de agendamento com três serviços, três especialistas e os próximos dias](docs/fotos/agendar-servico.webp) | ![Grade de horários da manhã e da tarde com 10:30 escolhido, 15:30 riscado por já estar ocupado e os dez modelos para provar](docs/fotos/agendar-horario.webp) |
 
 ### Protocolo (`/protocolo`)
 

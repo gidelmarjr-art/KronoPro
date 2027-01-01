@@ -6,10 +6,10 @@ As páginas do KronoPro, o painel da equipe e tudo o que aparece na tela. Volte 
 
 | Rota | O que é |
 | --- | --- |
-| `/` | Página inicial: abertura, um dia com o relógio, configurador, coleção, lente de raio X, tamanho, luzes, detalhes e perguntas |
+| `/` | Página inicial: abertura, um dia com o relógio, configurador, apresentação da coleção, lente de raio X, tamanho, luzes, detalhes e perguntas |
 | `/por-dentro` | O Kairo se desmonta com a rolagem, peça por peça; depois vêm a mesa, a oficina e a escolha do modelo |
-| `/colecao` | Os seis relógios |
-| `/modelo/[slug]` | Um modelo: configurador, medidas e ficha. Os nomes são `kairo`, `alba`, `vesper`, `norte`, `cume` e `mare` |
+| `/colecao` | Os dez relógios, com filtro por forma e por pulso, e a tabela de medidas e preço |
+| `/modelo/[slug]` | Um modelo: configurador, medidas e ficha. Os nomes são `kairo`, `prumo`, `vesper`, `alba`, `nivel`, `cume`, `seixo`, `norte`, `basalto` e `mare` |
 | `/pedido` | Primeiro passo da compra: itens, tamanho da pulseira, CEP e cupom |
 | `/pedido/entrega` | Segundo passo: quem recebe, endereço, dia e tipo de entrega |
 | `/pedido/pagamento` | Terceiro passo: Pix, cartão ou na entrega |
@@ -32,7 +32,8 @@ Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem
 | `src/proxy.ts` | Primeira conferência de cada visita: scripts permitidos e bloqueio de envio vindo de outro site |
 | `src/components/inicio/` | As seções da página inicial, uma por arquivo |
 | `src/components/dentro/` | O desmonte, a mesa de peças, a oficina e o fecho da página |
-| `src/components/modelo/` | Configurador, medidas e a vitrine da coleção |
+| `src/components/relogios/` | A página de todos os relógios: filtros, grade e tabela |
+| `src/components/modelo/` | Configurador, medidas e o cartão de cada relógio |
 | `src/components/compra/` | Carrinho, os três passos da compra, a página do pedido e a medida do pulso |
 | `src/components/agenda/` | Agendamento e consulta do protocolo |
 | `src/components/painel/` | Entrada e botões do painel |
@@ -58,7 +59,7 @@ Menu, carrinho, agendamento e a aula de como medir o pulso não têm rota: abrem
 - **Tela do relógio:** é um desenho feito na hora, com a hora de quem visita, encaixado na perspectiva da foto.
 - **Seções presas à rolagem:** GSAP liga a posição da página ao que aparece. É assim em "Um dia com ele" e no desmonte.
 - **Desmonte:** cada etapa diz onde está cada peça, para onde a câmera olha e o que a tela mostra. Entre duas etapas, tudo é calculado no meio do caminho.
-- **Configurador:** a cena roda fora da linha principal do navegador. Se o aparelho não permite, roda na própria página; sem 3D, entra a foto do modelo.
+- **Configurador:** a cena roda fora da linha principal do navegador. Se o aparelho não permite, roda na própria página; sem 3D, entra a foto do modelo. O mostrador é desenhado na proporção da tela de cada relógio e troca no mesmo quadro que a caixa.
 - **Troca de página:** a foto da coleção cresce até virar a do modelo, e o quadro da abertura vira a página do relógio por dentro. São as transições nativas do navegador, usadas pelo React.
 - **Menos movimento:** quando o aparelho pede isso, a rolagem volta ao normal e o desmonte vira uma página parada, com todos os textos.
 

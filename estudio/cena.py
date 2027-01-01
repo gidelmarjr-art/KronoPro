@@ -157,7 +157,9 @@ def malha(nome, V, F, UV=None, mat=None, angulo=32):
 
 def monta(slug="kairo", cor="titanio", pulseira="silicone", interno=False, tela=None, luz=None, brilho=1.0, escala=.1):
     """Devolve (raiz, {peça: vazio}). Mover o vazio de uma peça desloca tudo o que faz parte dela, em milímetros."""
-    m = relogio.modelo(slug); raiz = bpy.data.objects.new(slug, None); bpy.context.collection.objects.link(raiz); raiz.scale = (escala,) * 3; peca = {}
+    m = relogio.modelo(slug)
+    if tela and m.get("inteira"): tela = tela.replace(".png", f"-{slug}.png")      # telas compridas têm desenho próprio
+    raiz = bpy.data.objects.new(slug, None); bpy.context.collection.objects.link(raiz); raiz.scale = (escala,) * 3; peca = {}
     for nome, partes in relogio.pecas(m, interno, (pulseira,) if pulseira else ()).items():
         p, mat = nome.split("__"); p = p.split("_")[0]
         if p not in peca:
