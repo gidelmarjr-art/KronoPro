@@ -8,7 +8,7 @@ import { aroDeLuz, carregador, conjuntos, estudio, halo, material, modeloLeve, m
  */
 export type Peca = "cristal" | "aro" | "luz" | "tela" | "chip" | "placa" | "bateria" | "motor" | "som" | "bobina" | "coroa" | "caixa" | "sensores" | "fundo" | "pulseiras";
 type Grupo = Exclude<Peca, "pulseiras"> | "vedacao" | "parafusos" | "chassi" | "botao" | "pulseiraA" | "pulseiraB";
-type Ato = { z: Partial<Record<Grupo, number>>; pul: number; coroa?: number; mira?: [number, number]; giro: [number, number, number]; alto: [number, number, number]; olha: number; larg: number; tela: Tela; aro: Aro };
+type Ato = { z: Partial<Record<Grupo, number>>; pul: number; coroa?: number; mira?: [number, number]; giro: [number, number, number]; olha: number; larg: number; tela: Tela; aro: Aro; pe?: Partial<Pick<Ato, "giro" | "mira" | "olha" | "larg">> };
 
 const LONGE = 150;
 const ABERTO: Record<Grupo, number> = { cristal: 48, aro: 39, luz: 32, tela: 23, vedacao: 16, parafusos: 12, chip: 9.5, placa: 4, bateria: -6, motor: -6, som: -6, chassi: -15, bobina: -23, caixa: -34, coroa: -34, botao: -34, sensores: -46, fundo: -56, pulseiraA: -34, pulseiraB: -34 };
@@ -17,30 +17,32 @@ const fora = (...g: Grupo[]) => Object.fromEntries(g.map((x, i) => [x, LONGE - M
 const atras = (...g: Grupo[]) => Object.fromEntries(g.map((x, i) => [x, -LONGE + Math.min(i, 5) * 9])) as Partial<Record<Grupo, number>>;
 const TAMPA: Grupo[] = ["cristal", "aro", "luz", "tela", "vedacao", "parafusos"], PI = Math.PI;
 
-/** Na ordem de etapas.ts: fechado, uma etapa por peça, todas juntas e fechado de novo. `mira` é o ponto (x, y) para onde a câmera olha, quando a peça não está no eixo. */
+/** Na ordem de etapas.ts: fechado, uma etapa por peça, todas juntas e fechado de novo. `mira` é o ponto (x, y) para onde a câmera olha, quando a peça não está no eixo; `pe`, o que muda com a tela em pé. */
 export const ATOS: Ato[] = [
-  { z: {}, pul: 0, giro: [-.26, .52, -.1], alto: [-.62, .3, -.12], olha: 0, larg: 104, tela: "mostrador", aro: "segundos" },
-  /* cristal   */ { z: { cristal: 25 }, pul: LONGE, giro: [-.36, .78, -.08], alto: [-1.0, .22, -.1], olha: 13, larg: 74, tela: "mostrador", aro: "segundos" },
-  /* aro       */ { z: { ...fora("cristal"), aro: 19 }, pul: LONGE, giro: [-.62, .5, .12], alto: [-1.02, -.18, .1], olha: 12, larg: 68, tela: "mostrador", aro: "segundos" },
-  /* luz       */ { z: { ...fora("cristal", "aro"), luz: 15 }, pul: LONGE, giro: [-.42, .5, .1], alto: [-.86, .2, .1], olha: 9, larg: 62, tela: "escuta", aro: "escuta" },
-  /* tela      */ { z: { ...fora("cristal", "aro", "luz"), tela: 17 }, pul: LONGE, giro: [-.3, .72, -.04], alto: [-.92, -.16, -.06], olha: 9, larg: 60, tela: "ponteiros", aro: "segundos" },
-  /* chip      */ { z: { ...fora(...TAMPA), chip: 11 }, pul: LONGE, mira: [-1, 1.2], giro: [-.66, .46, .2], alto: [-.86, .14, .2], olha: 7, larg: 38, tela: "ponteiros", aro: "apagado" },
-  /* placa     */ { z: { ...fora(...TAMPA, "chip"), placa: 17 }, pul: LONGE, giro: [-.5, -.42, .14], alto: [-.8, -.2, .12], olha: 13, larg: 54, tela: "ponteiros", aro: "apagado" },
-  /* bateria   */ { z: { ...fora(...TAMPA, "chip", "placa"), bateria: 17 }, pul: LONGE, giro: [-.62, .56, -.12], alto: [-.9, .16, -.1], olha: 10, larg: 54, tela: "carga", aro: "apagado" },
-  /* motor     */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria"), motor: 12 }, pul: LONGE, mira: [7, -1], giro: [-.6, -.5, .1], alto: [-.84, -.3, .1], olha: 6, larg: 41, tela: "carga", aro: "apagado" },
-  /* som       */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria"), som: 12 }, pul: LONGE, mira: [-7, 0], giro: [-.6, .52, -.1], alto: [-.84, .3, -.1], olha: 6, larg: 38, tela: "carga", aro: "apagado" },
-  /* coroa     */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria") }, pul: LONGE, coroa: 10, mira: [15, 7], giro: [-.5, -.72, -.2], alto: [-.72, -.6, -.3], olha: 0, larg: 50, tela: "carga", aro: "apagado" },
-  /* caixa     */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria", "motor", "som"), chassi: 24 }, pul: LONGE, giro: [-.46, .82, .06], alto: [-1.0, .3, .06], olha: 6, larg: 76, tela: "carga", aro: "apagado" },
-  /* fundo     */ { z: { fundo: -21 }, pul: LONGE, giro: [-.3, PI + .74, .08], alto: [-.95, PI + .22, .1], olha: -11, larg: 68, tela: "pulso", aro: "todos" },
-  /* sensores  */ { z: { ...atras("fundo"), sensores: -15 }, pul: LONGE, giro: [-.42, PI + .46, .1], alto: [-.8, PI + .16, .1], olha: -13, larg: 52, tela: "pulso", aro: "todos" },
-  /* bobina    */ { z: { ...atras("fundo", "sensores"), bobina: -14 }, pul: LONGE, giro: [-.34, PI - .6, -.06], alto: [-.86, PI - .24, -.08], olha: -10, larg: 56, tela: "pulso", aro: "todos" },
-  /* pulseiras */ { z: {}, pul: 24, giro: [-.42, 2 * PI - .7, .16], alto: [-.6, 2 * PI - .5, .1], olha: -16, larg: 176, tela: "mostrador", aro: "segundos" },
-  /* todas     */ { z: ABERTO, pul: 18, coroa: 9, giro: [-.3, 2 * PI - .98, -.05], alto: [-1.08, 2 * PI + .1, -.12], olha: -4, larg: 162, tela: "mostrador", aro: "segundos" },
-  { z: {}, pul: 0, giro: [-.2, 2 * PI - .36, .06], alto: [-.5, 2 * PI - .26, .06], olha: 0, larg: 104, tela: "mostrador", aro: "segundos" },
+  { z: {}, pul: 0, giro: [-.26, .52, -.1], olha: 0, larg: 104, tela: "mostrador", aro: "segundos" },
+  /* cristal   */ { z: { cristal: 25 }, pul: LONGE, giro: [-.36, .78, -.08], olha: 13, larg: 74, tela: "mostrador", aro: "segundos" },
+  /* aro       */ { z: { ...fora("cristal"), aro: 19 }, pul: LONGE, giro: [-.62, .5, .12], olha: 12, larg: 68, tela: "mostrador", aro: "segundos" },
+  /* luz       */ { z: { ...fora("cristal", "aro"), luz: 15 }, pul: LONGE, giro: [-.42, .5, .1], olha: 9, larg: 62, tela: "escuta", aro: "escuta" },
+  /* tela      */ { z: { ...fora("cristal", "aro", "luz"), tela: 17 }, pul: LONGE, giro: [-.3, .72, -.04], olha: 9, larg: 60, tela: "ponteiros", aro: "segundos" },
+  /* chip      */ { z: { ...fora(...TAMPA), chip: 11 }, pul: LONGE, mira: [-1, 1.2], giro: [-.66, .46, .2], olha: 7, larg: 38, tela: "ponteiros", aro: "apagado", pe: { mira: [-.5, 1], larg: 49 } },
+  /* placa     */ { z: { ...fora(...TAMPA, "chip"), placa: 17 }, pul: LONGE, giro: [-.5, -.42, .14], olha: 13, larg: 54, tela: "ponteiros", aro: "apagado" },
+  /* bateria   */ { z: { ...fora(...TAMPA, "chip", "placa"), bateria: 17 }, pul: LONGE, giro: [-.62, .56, -.12], olha: 10, larg: 54, tela: "carga", aro: "apagado" },
+  /* motor     */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria"), motor: 12 }, pul: LONGE, mira: [7, -1], giro: [-.6, -.5, .1], olha: 6, larg: 41, tela: "carga", aro: "apagado", pe: { mira: [2, 0], larg: 55 } },
+  /* som       */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria"), som: 12 }, pul: LONGE, mira: [-7, 0], giro: [-.6, .52, -.1], olha: 6, larg: 38, tela: "carga", aro: "apagado", pe: { mira: [-1, 0], larg: 55 } },
+  /* coroa     */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria") }, pul: LONGE, coroa: 10, mira: [15, 7], giro: [-.5, -.72, -.2], olha: 0, larg: 50, tela: "carga", aro: "apagado", pe: { mira: [9, 4], larg: 60 } },
+  /* caixa     */ { z: { ...fora(...TAMPA, "chip", "placa", "bateria", "motor", "som"), chassi: 24 }, pul: LONGE, giro: [-.46, .82, .06], olha: 6, larg: 76, tela: "carga", aro: "apagado" },
+  /* fundo     */ { z: { fundo: -21 }, pul: LONGE, giro: [-.3, PI + .74, .08], olha: -11, larg: 68, tela: "pulso", aro: "todos" },
+  /* sensores  */ { z: { ...atras("fundo"), sensores: -15 }, pul: LONGE, giro: [-.42, PI + .46, .1], olha: -13, larg: 52, tela: "pulso", aro: "todos", pe: { larg: 58 } },
+  /* bobina    */ { z: { ...atras("fundo", "sensores"), bobina: -14 }, pul: LONGE, giro: [-.34, PI - .6, -.06], olha: -10, larg: 56, tela: "pulso", aro: "todos", pe: { larg: 61 } },
+  /* pulseiras */ { z: {}, pul: 24, giro: [-.42, 2 * PI - .7, .16], olha: -16, larg: 176, tela: "mostrador", aro: "segundos", pe: { larg: 158 } },
+  /* todas     */ { z: ABERTO, pul: 18, coroa: 9, giro: [-.3, 2 * PI - .98, -.05], olha: -4, larg: 162, tela: "mostrador", aro: "segundos", pe: { giro: [-.74, 2 * PI - .62, -.1], olha: -9, larg: 132 } },
+  { z: {}, pul: 0, giro: [-.2, 2 * PI - .36, .06], olha: 0, larg: 104, tela: "mostrador", aro: "segundos" },
 ];
 export const TUDO = ATOS.length - 2;
 /** De onde a cena parte ao chegar: a vista de todas as peças, como na foto de espera. */
-const CHEGADA: Ato = { ...ATOS[TUDO], giro: [-.3, -.98, -.05], alto: [-1.08, .1, -.12] };
+const CHEGADA: Ato = { ...ATOS[TUDO], giro: [-.3, -.98, -.05], pe: { larg: 124 } };
+/** A mesma sequência para a tela em pé. */
+const emPeDe = (a: Ato): Ato => ({ ...a, ...a.pe }), ATOS_PE = ATOS.map(emPeDe), CHEGADA_PE = emPeDe(CHEGADA);
 
 /** Peça escolhida na vista aberta: quantos milímetros cabem no palco quando ela vem à frente, e se vira de costas. */
 const PERTO: Record<Peca, { larg: number; vira?: number; de?: Grupo[] }> = {
@@ -48,9 +50,12 @@ const PERTO: Record<Peca, { larg: number; vira?: number; de?: Grupo[] }> = {
   bobina: { larg: 74, vira: 1 }, coroa: { larg: 36 }, caixa: { larg: 114, de: ["caixa", "botao"] }, sensores: { larg: 54, vira: 1 }, fundo: { larg: 88, vira: 1 }, pulseiras: { larg: 268, de: ["pulseiraA", "pulseiraB"] },
 };
 
-export type Desmonte = { progresso: (u: number) => void; escolhe: (p: Peca | null) => void; medir: () => void; visivel: (v: boolean) => void; destruir: () => void };
+/** Com a tela em pé, o que sobra para o relógio em cada etapa: onde começa e onde termina, em pixels do palco. */
+export type Faixa = [topo: number, base: number];
+export type Desmonte = { progresso: (u: number) => void; escolhe: (p: Peca | null) => void; medir: (faixas?: Faixa[]) => void; visivel: (v: boolean) => void; destruir: () => void };
 type Op = { calmo: boolean; inicio: number; fonte: string; aoEscolher: (p: Peca | null) => void };
 
+const FOLGA = 1.15; // as pontas da pulseira podem passar um pouco da faixa: elas se apagam antes do texto
 const suave = (t: number) => t * t * t * (t * (t * 6 - 15) + 10), mix = (a: number, b: number, t: number) => a + (b - a) * t;
 
 export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<Desmonte> {
@@ -99,7 +104,10 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
   const frente = new T.Vector3(), v1 = new T.Vector3(), eixoPulso = new T.Vector3(0, 0, -20), qBase = new T.Quaternion(), q1 = new T.Quaternion(), q2 = new T.Quaternion(), e1 = new T.Euler();
   const veu = new T.Mesh(new T.PlaneGeometry(4000, 4000), new T.MeshBasicMaterial({ color: "#12151a", transparent: true, depthWrite: false, toneMapped: false })); veu.renderOrder = 5; veu.visible = false; cena.add(veu);
 
-  function medir() {
+  let faixas: Faixa[] = [];
+  const faixa = (i: number): Faixa => faixas[i] ?? [altura * .12, altura * .54];
+  function medir(novas?: Faixa[]) {
+    if (novas) { faixas = novas; sujo = true; }
     const dono = tela.parentElement!, w = dono.clientWidth, h = dono.clientHeight; if (!w || !h) return;
     const k = Math.min(devicePixelRatio, 1.75);
     if (w === w0 && h === h0 && Math.abs(rend.getPixelRatio() - k) < .01) return;
@@ -108,19 +116,21 @@ export async function criarDesmonte(tela: HTMLCanvasElement, op: Op): Promise<De
 
   function posa(t: number) {
     const emPe = largura / altura < 1, c = Math.min(ATOS.length - 1, Math.max(0, u)), i = Math.min(ATOS.length - 2, Math.floor(c)), chega = chegada > 0, f = chega ? suave(1 - chegada) : suave(Math.min(1, Math.max(0, (c - i - .2) / .6)));
-    const A = chega ? CHEGADA : ATOS[i], B = chega ? ATOS[0] : ATOS[i + 1], za = (a: Ato, g: Grupo) => a.z[g] ?? 0;
+    const lista = emPe ? ATOS_PE : ATOS, A = chega ? (emPe ? CHEGADA_PE : CHEGADA) : lista[i], B = chega ? lista[0] : lista[i + 1], za = (a: Ato, g: Grupo) => a.z[g] ?? 0;
     const foco = Math.max(0, ...[...focos.values()].map((m) => m.x));
 
-    const ra = emPe ? A.alto : A.giro, rb = emPe ? B.alto : B.giro, voo = op.calmo ? 0 : 1;
+    const ra = A.giro, rb = B.giro, voo = op.calmo ? 0 : 1;
     const rx = mix(ra[0], rb[0], f) + livreX.x + olharY.x * .08 + Math.sin(t * .5) * .012 * voo, ry = mix(ra[1], rb[1], f) + livreY.x + olharX.x * .14 + Math.sin(t * .37) * .03 * voo, rz = mix(ra[2], rb[2], f);
     giro.rotation.set(rx, ry, rz);
 
     // câmera: enquadra `larg` milímetros na largura útil do palco e centra no ponto `olha` do eixo
-    const ma = A.mira ?? [0, 0], mb = B.mira ?? [0, 0], olha = new T.Vector3(mix(ma[0], mb[0], f), mix(ma[1], mb[1], f), mix(A.olha, B.olha, f)).applyEuler(giro.rotation), eTudo = chega ? 1 - f : Math.max(0, 1 - Math.abs(c - TUDO) * 2.2), larg = mix(A.larg, B.larg, f) * (emPe ? mix(1, .52, eTudo) : 1);
-    const meia = emPe ? Math.min(largura * .5, altura * .235) : Math.min(largura * .29, altura * .5), tan = Math.tan((cam.fov * Math.PI) / 360), dist = ((larg / 2) / (meia * (emPe ? mix(1, .86, eTudo) : mix(1, 1.5, eTudo)) / (altura / 2))) / tan;
+    const ma = A.mira ?? [0, 0], mb = B.mira ?? [0, 0], olha = new T.Vector3(mix(ma[0], mb[0], f), mix(ma[1], mb[1], f), mix(A.olha, B.olha, f)).applyEuler(giro.rotation), eTudo = chega ? 1 - f : Math.max(0, 1 - Math.abs(c - TUDO) * 2.2), larg = mix(A.larg, B.larg, f);
+    // em pé, o relógio ocupa a faixa livre entre a barra de progresso e o texto da etapa; com o celular deitado, só desce da barra (`cima`)
+    const fa = faixa(chega ? 0 : i), fb = faixa(chega ? 0 : i + 1), cabe = (x: Faixa, n: number) => Math.min(largura * .5, (x[1] - x[0]) * .5 * (n === TUDO ? 1 : FOLGA));
+    const cima = altura < 480 ? 70 : 0, meia = emPe ? mix(cabe(fa, i), cabe(fb, i + 1), f) : Math.min(largura * .29, (altura - cima) * .5), tan = Math.tan((cam.fov * Math.PI) / 360), dist = ((larg / 2) / (meia * (emPe ? 1 : mix(1, 1.5, eTudo)) / (altura / 2))) / tan;
     cam.position.set(olha.x, olha.y, olha.z + dist); cam.lookAt(olha); cam.near = Math.max(10, dist * .45); cam.far = dist + 600;
     // o relógio mora à direita do texto; em pé, acima dele
-    const dx = emPe ? 0 : mix(.2, 0, eTudo), dy = emPe ? mix(-.2, -.04, eTudo) : mix(0, -.015, eTudo);
+    const dx = emPe ? 0 : mix(.2, 0, eTudo), dy = emPe ? mix(fa[0] + fa[1], fb[0] + fb[1], f) / 2 / altura - .5 : cima / 2 / altura + mix(0, -.015, eTudo);
     cam.setViewOffset(largura, altura, -dx * largura, -dy * altura, largura, altura); cam.updateProjectionMatrix();
 
     // a peça escolhida sai da fila, vem para a frente de tudo, cresce e vira de frente; um véu escurece as outras

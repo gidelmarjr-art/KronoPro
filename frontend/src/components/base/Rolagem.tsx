@@ -16,9 +16,9 @@ export const pausarRolagem = (p: boolean) => {
   document.documentElement.classList.toggle("parado", p);
 };
 const suave = (t: number) => (t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
-export const irPara = (alvo: string | number) => {
+export const irPara = (alvo: string | number, dura?: number) => {
   const e = typeof alvo === "string" ? document.querySelector(alvo) : null, y = typeof alvo === "number" ? alvo : e ? e.getBoundingClientRect().top + scrollY : scrollY;
-  if (lenis) lenis.scrollTo(y, { duration: Math.min(2.2, 1 + Math.abs(y - scrollY) / 5000), easing: suave });
+  if (lenis) lenis.scrollTo(y, { duration: dura ?? Math.min(2.2, 1 + Math.abs(y - scrollY) / 5000), easing: suave });
   else scrollTo(0, y);
 };
 /** fromTo com o estado inicial fixado já na montagem: dentro de timelines o GSAP só o aplica quando o trecho começa. */

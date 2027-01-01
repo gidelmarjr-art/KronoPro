@@ -109,7 +109,7 @@ A loja trabalha em três telas. Cada linha mostra só os botões que fazem senti
 
 ### No celular
 
-O desenho é refeito para a tela em pé: o nome da abertura quebra em duas linhas, o relógio fica acima do texto e o desmonte usa imagens mais leves.
+O desenho é refeito para a tela em pé: o nome da abertura quebra em duas linhas, o relógio fica acima do texto e o desmonte usa imagens mais leves. Nele, o cliente passa de peça em peça pelas setas ou arrastando a página.
 
 ![Quatro telas de celular lado a lado: a abertura, o configurador, a etapa da bateria no desmonte e a consulta de protocolo](docs/fotos/celular.webp)
 

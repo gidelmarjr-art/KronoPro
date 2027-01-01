@@ -93,6 +93,7 @@ small { font-size: 16px; color: var(--cinza); }
 @media (hover: hover) { .janela:hover .janela-cena :is(img, video) { scale: 1.07; } .janela:hover .janela-nome { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; } }
 
 /* ---------- por dentro: o desmonte ---------- */
+@property --corte { syntax: "<length>"; inherits: true; initial-value: 3000px; }
 .desmonte { position: relative; height: var(--alt); background: #12151a; color: var(--branco); }
 .ancora { position: absolute; left: 0; }
 .des-fixo { position: sticky; top: 0; height: 100svh; overflow: clip; }
@@ -113,6 +114,9 @@ small { font-size: 16px; color: var(--cinza); }
 .des-riscos a { position: relative; display: flex; align-items: center; justify-content: flex-end; width: 64px; height: clamp(24px, 4svh, 34px); padding-right: var(--m); font-weight: 600; font-size: 16px; } .des-riscos a::after { content: ""; width: 14px; height: 4px; border-radius: 1px; background: #57606b; transition: width .5s var(--sai), background .3s; }
 .des-riscos a.foi::after { background: var(--branco); } .des-riscos a.sim::after { width: 34px; background: var(--sinal); }
 .des-riscos span { position: absolute; right: calc(var(--m) + 44px); padding: 4px 12px; border-radius: 99px; background: #262b33; white-space: nowrap; opacity: 0; translate: 8px 0; transition: opacity .2s, translate .4s var(--sai); pointer-events: none; } .des-riscos a:is(:hover, :focus-visible) span { opacity: 1; translate: none; } .des-riscos a:is(:hover, :focus-visible)::after { width: 34px; }
+/* setinhas de peça em peça: só no celular e no tablet, nos dois cantos de baixo do relógio e sempre no mesmo lugar */
+.des-setas { view-transition-name: des-setas; position: absolute; left: var(--m); right: var(--m); top: calc(var(--texto, 54svh) - 58px); display: none; justify-content: space-between; pointer-events: none; }
+.des-setas button { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: #262b33; color: var(--branco); pointer-events: auto; touch-action: manipulation; -webkit-tap-highlight-color: transparent; transition: scale .14s var(--sai), opacity .2s; } .des-setas button:active { scale: .94; background: #3b424d; } .des-setas button:disabled { opacity: 0; pointer-events: none; }
 .des-pecas { position: absolute; left: var(--m); right: var(--m); bottom: 26px; opacity: 0; visibility: hidden; transition: opacity .3s, visibility 0s .3s; } .des-pecas.sim { opacity: 1; visibility: visible; transition: opacity .6s .3s; }
 .des-pecas p { min-height: 2.8em; display: flex; align-items: end; max-width: 34em; margin-bottom: 14px; font-size: 20px; line-height: 1.4; } .des-pecas p span { display: block; animation: assenta .5s var(--sai); } .des-pecas p strong { display: block; color: var(--brasa); }
 .des-pecas ul { display: flex; flex-wrap: wrap; gap: 6px; } .des-pecas button { min-height: 44px; padding: 0 13px; border-radius: 99px; background: #262b33; font-size: 16px; font-weight: 600; transition: background .2s, color .2s; } .des-pecas button[aria-pressed=true] { background: var(--sinal); color: var(--tinta); }
@@ -349,7 +353,12 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 34px; height:
   .luz-lado .sim p { min-height: calc(4.26em + 14px); } /* todos os recados ocupam a mesma altura: a página não pula quando eles se revezam */
   /* foto de espera: cabe inteira na largura, com as bordas dissolvidas no palco */
   .des-parado { object-fit: contain; transform: translateY(-9svh) scale(1.5); transition: opacity .8s, transform .6s; mask-image: linear-gradient(transparent 34%, #000 40%, #000 60%, transparent 66%); /* taste-skill-ignore: máscara da foto */ }
-  .des-textos { width: auto; right: var(--m); bottom: 24px; } .des-textos:has(.tudo.sim) { width: auto; top: 80px; } .des-pecas p { font-size: 18px; margin-bottom: 10px; }
+  /* o texto ocupa o palco inteiro, encostado embaixo: os títulos das peças começam todos na mesma linha, e o relógio fica com o que sobra em cima */
+  .des-textos, .des-textos:has(.tudo.sim) { width: auto; right: var(--m); top: 0; bottom: 24px; align-content: end; } .des-etapa.peca-etapa { align-self: start; } .des-etapa.tudo { grid-area: auto; position: absolute; inset: 88px 0 auto; } .des-pecas p { font-size: 18px; margin-bottom: 10px; }
+  .des-setas { display: flex; }
+  .des-riscos { left: var(--m); right: var(--m); top: 56px; translate: none; grid-template-columns: repeat(15, 1fr); } .des-riscos a { width: auto; height: 44px; padding: 0; } .des-riscos a::after, .des-riscos a.sim::after { width: calc(100% - 4px); margin: 0 auto; } .des-riscos span { display: none; }
+  /* o relógio se apaga antes de chegar ao texto; --corte é onde o texto da etapa começa */
+  .des-palco canvas { mask: linear-gradient(#000 calc(var(--corte) - 44px), transparent calc(var(--corte) - 6px)); transition: opacity .8s, --corte .7s var(--sai); } /* taste-skill-ignore: é máscara de leitura, não preenchimento */
   .dia-fixo::before { inset: 34% 0 0; background: linear-gradient(rgb(12 14 18 / 0), rgb(12 14 18 / .9) 44%, rgb(12 14 18) 58%); } .dia h2 { top: auto; bottom: 262px; } .dia-falas { top: auto; bottom: 86px; translate: none; width: auto; right: var(--m); align-items: end; } .dia-fotos img { height: 74% !important; object-position: 72% 50%; } /* taste-skill-ignore: véu neutro sobre foto */
 }
 @media (max-width: 600px) {
@@ -357,11 +366,8 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 34px; height:
   .topo, .botao, .liga { font-size: 17px; } .frase { min-height: 100svh; } .frase p { width: 68vw; font-size: 21px; }
   .hero-texto p { font-size: 16px; margin: 10px 0 14px; } .hero-texto .liga { display: none; } .hero .botao { min-height: 50px; padding: 0 22px; }
   .des-pecas ul { flex-wrap: nowrap; overflow-x: auto; margin: 0 calc(var(--m) * -1); padding: 0 var(--m); scrollbar-width: none; } .des-pecas button { white-space: nowrap; } .janela-nome { left: 10px; bottom: 9px; font-size: 16px; }
-  .des-etapa h1, .peca-etapa h2 { font-size: 40px; } .des-etapa .des-frase { margin-top: 8px; font-size: 20px; } .des-etapa p { margin-top: 10px; font-size: 16px; } .des-etapa dl { margin-top: 14px; gap: 3px; font-size: 16px; } .des-etapa dl > div { grid-template-columns: 8.5em 1fr; gap: 8px; }
-  .des-etapa.tudo h2 { font-size: min(40px, 9.2vw); }
-  .des-riscos { left: var(--m); right: var(--m); top: 56px; translate: none; grid-template-columns: repeat(15, 1fr); } .des-riscos a { width: auto; height: 44px; padding: 0; } .des-riscos a::after, .des-riscos a.sim::after { width: calc(100% - 4px); margin: 0 auto; } .des-riscos span { display: none; }
-  /* o relógio se apaga antes de chegar ao texto; na vista de todas as peças, a máscara sai do caminho */
-  .des-palco canvas { mask: linear-gradient(#000 57%, transparent 61.5%) 0 0 / 100% 250% no-repeat; transition: opacity .8s, mask-position .7s; } .des-fixo:has(.peca-etapa.sim) canvas { mask-position: 0 60%; } /* taste-skill-ignore: é máscara de leitura, não preenchimento */
+  .des-etapa h1 { font-size: 40px; } .peca-etapa h2 { font-size: 34px; } .des-etapa .des-frase { margin-top: 6px; font-size: 18px; } .des-etapa p { margin-top: 8px; font-size: 16px; line-height: 1.38; } .des-etapa dl { margin-top: 12px; gap: 1px; font-size: 16px; line-height: 1.4; } .des-etapa dl > div { grid-template-columns: 8em 1fr; gap: 8px; }
+  .des-etapa.tudo h2 { font-size: min(34px, 8.4vw); }
   .rx-texto p { margin: 12px 0 18px; font-size: 18px; }
   .dia-horas { left: 11px; right: 11px; justify-content: space-between; } .dia-horas button { padding: 0 5px; font-size: 17px; }
   .formas { grid-template-columns: repeat(3, 1fr); } .tiras { grid-template-columns: 1fr 1fr; } .fecho .botao { flex: 1; }
@@ -374,13 +380,19 @@ input[type=range]::-webkit-slider-thumb { appearance: none; width: 34px; height:
 }
 /* telas baixas e deitadas */
 @media (min-aspect-ratio: 1/1) and (max-height: 620px) { .hero h1 { font-size: 26px; } .hero-texto p { display: none; } .hero-texto > div { margin-top: 12px; } .hero .botao, .hero .liga { min-height: 44px; } .des-etapa p { margin-top: 10px; font-size: 17px; } .des-etapa dl { margin-top: 10px; gap: 2px; font-size: 16px; } .des-etapa :is(h1, h2) { font-size: 36px; } .des-pecas p { min-height: 0; margin-bottom: 8px; font-size: 17px; } .des-pecas ul { flex-wrap: nowrap; overflow-x: auto; } .des-pecas button { white-space: nowrap; } }
-/* celular baixo: o texto começa mais em cima, e a máscara acompanha */
-@media (max-width: 600px) and (max-height: 740px) { .des-fixo:has(.peca-etapa.sim) canvas { mask-position: 0 69%; } }
+/* celular baixo: o texto longo sai, para o relógio não encolher; ficam a frase e os dados */
+@media (max-width: 600px) and (max-height: 620px) { .peca-etapa > p:not(.des-frase) { display: none; } }
+/* celular deitado: texto à esquerda, relógio à direita com uma seta de cada lado, e a barra de progresso em cima. O texto longo sai para o título caber */
+@media (min-aspect-ratio: 1/1) and (max-height: 480px) {
+  .des-textos { bottom: 20px; } .peca-etapa > p:not(.des-frase) { display: none; } .des-etapa dl > div { grid-template-columns: 8em 1fr; gap: 8px; } .des-etapa.tudo h2 { font-size: 24px; } .des-textos:has(.tudo.sim) { top: 76px; } .des-pecas { bottom: 14px; }
+  .des-riscos { left: var(--m); right: var(--m); top: 46px; translate: none; grid-template-columns: repeat(15, 1fr); } .des-riscos a { width: auto; height: 44px; padding: 0; } .des-riscos a::after, .des-riscos a.sim::after { width: calc(100% - 4px); margin: 0 auto; } .des-riscos span { display: none; }
+  .des-setas { display: flex; left: calc(38vw + var(--m) + 10px); top: calc(50% - 10px); } .des-fixo:has(.tudo.sim) .des-setas { left: var(--m); }
+}
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; animation-delay: 0s !important; }
   ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: .01ms !important; animation-delay: 0s !important; }
   /* o relógio aberto vira uma foto grande com todas as etapas escritas embaixo */
-  .desmonte { height: auto; } .des-fixo { position: static; height: auto; } .des-palco { position: static; } .des-palco canvas, .des-riscos, .des-pecas { display: none; } .des-etapa.tudo p { display: block; } .des-parado { position: relative !important; height: auto !important; aspect-ratio: 2.2; transform: none !important; mask-image: none; }
+  .desmonte { height: auto; } .des-fixo { position: static; height: auto; } .des-palco { position: static; } .des-palco canvas, .des-riscos, .des-setas, .des-pecas { display: none; } .des-etapa.tudo { position: static; } .des-etapa.tudo p, .peca-etapa > p:not(.des-frase) { display: block; } .des-parado { position: relative !important; height: auto !important; aspect-ratio: 2.2; transform: none !important; mask-image: none; }
   .des-textos { position: static; width: auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 60px 30px; align-items: start; padding: 40px var(--m) 90px; } .des-etapa { grid-area: auto; visibility: visible; opacity: 1; translate: none; } .des-etapa :is(h1, h2) { font-size: clamp(26px, 2.4vw, 36px); } .ancora { top: 0 !important; }
   .dia { height: auto; } .detalhes { height: auto; } .det-fixo { position: static; height: auto; } .detalhes ul { width: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 40px var(--m); } .detalhes li { width: auto; }
 }
